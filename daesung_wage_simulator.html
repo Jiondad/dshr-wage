@@ -106,6 +106,16 @@
       background-color: rgba(254, 240, 138, 0.45) !important;
       box-shadow: inset 0 0 0 1px #f87171;
     }
+    .row-active {
+      background-color: rgba(59, 130, 246, 0.14) !important;
+      border-top: 1px solid #93c5fd !important;
+      border-bottom: 1px solid #93c5fd !important;
+    }
+    .row-active td {
+      border-top-color: #93c5fd !important;
+      border-bottom-color: #93c5fd !important;
+      background-color: transparent !important;
+    }
     /* Floating Toast Notification */
     #floatingToast {
       position: fixed;
@@ -624,6 +634,21 @@
       }
     };
     let selectedIds = new Set();
+    let selectedRowId = null;
+
+    function setActiveRow(empId) {
+      selectedRowId = empId;
+      const tbody = document.getElementById('wageTableBody');
+      if (!tbody) return;
+      const rows = tbody.querySelectorAll('tr[data-row-id]');
+      rows.forEach(tr => {
+        if (Number(tr.getAttribute('data-row-id')) === Number(empId)) {
+          tr.classList.add('row-active');
+        } else {
+          tr.classList.remove('row-active');
+        }
+      });
+    }
 
     function loadStateFromStorage() {
       try {
@@ -982,11 +1007,13 @@
       tbody.innerHTML = filtered.map((emp, idx) => {
         const isUnderMinWage = emp.nextHourlyWage < minHourlyWage;
         const isPromoted = Boolean(emp.isPromoted);
+        const isSelectedRow = selectedRowId === emp.id;
         const checked = selectedIds.has(emp.id) ? 'checked' : '';
         const disabledAttr = locked ? 'disabled' : '';
-        const rowClass = isPromoted
+        const baseRowClass = isPromoted
           ? (isUnderMinWage ? 'row-promoted-warn' : 'row-promoted')
           : (isUnderMinWage ? 'row-minwage-warn' : 'hover:bg-slate-50/80');
+        const rowClass = isSelectedRow ? `${baseRowClass} row-active` : baseRowClass;
         const rankInputClass = isPromoted
           ? 'cell-input text-center bg-amber-100/90 border-amber-400 font-bold text-amber-950'
           : 'cell-input text-center';
@@ -995,7 +1022,7 @@
           : 'inline-flex items-center justify-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-white/80 text-slate-600 border border-slate-300 hover:border-amber-400 hover:text-amber-800 hover:bg-amber-50 whitespace-nowrap';
 
         return `
-          <tr class="${rowClass}">
+          <tr data-row-id="${emp.id}" onclick="setActiveRow(${emp.id})" onfocusin="setActiveRow(${emp.id})" class="${rowClass}">
             <td class="text-center">
               <input type="checkbox" ${checked} ${disabledAttr} onchange="toggleSelectRow(${emp.id}, this.checked)" />
             </td>
@@ -1052,7 +1079,7 @@
                 class="confirmed-input font-num"
                 value="${formatNumber(emp.confirmedSalary)}"
                 ${disabledAttr}
-                onfocus="this.select()"
+                onfocus="setActiveRow(${emp.id});this.select()"
                 oninput="formatConfirmedInputLive(this)"
                 onchange="handleConfirmedSalaryChange(${emp.id}, this.value)"
                 onkeydown="handleConfirmedKeydown(event, ${idx}, ${emp.id})"
@@ -1184,6 +1211,10 @@
           }
         }
         const nextIdx = event.key === 'ArrowUp' ? rowIndex - 1 : rowIndex + 1;
+        const filtered = getFilteredEmployees();
+        if (filtered[nextIdx]) {
+          selectedRowId = filtered[nextIdx].id;
+        }
         renderTable();
         setTimeout(() => {
           const targetInput = document.querySelector(`input[data-confirmed-idx="${nextIdx}"]`);
