@@ -1,0 +1,6 @@
+{
+  "name": "대성스틸 임금인상 시뮬레이터",
+  "description": "대성스틸 연도별 임금인상 2단계 시뮬레이션, 양방향 인상률 역산, 엑셀(SheetJS) 호환 입출력 및 Google Sheets DB 연동 웹 애플리케이션",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

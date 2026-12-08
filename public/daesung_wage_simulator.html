@@ -1,0 +1,2066 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>대성스틸 임금인상 시뮬레이터</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      margin: 0;
+      padding: 0;
+      -webkit-font-smoothing: antialiased;
+    }
+    input, select, button, textarea {
+      font-family: 'Noto Sans KR', sans-serif;
+    }
+    input[type="number"] {
+      font-variant-numeric: tabular-nums;
+    }
+    .font-num {
+      font-family: 'Noto Sans KR', sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      table-layout: fixed;
+    }
+    th, td {
+      border: 1px solid #e2e8f0;
+      padding: 4px 5px;
+      font-size: 11.5px;
+      line-height: 1.25;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    th {
+      background-color: #f1f5f9;
+      font-weight: 600;
+      color: #334155;
+      text-align: center;
+    }
+    input.cell-input {
+      width: 100%;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 3px;
+      padding: 2px 3px;
+      font-size: 11.5px;
+      outline: none;
+      transition: border-color 0.15s, background-color 0.15s;
+    }
+    input.cell-input:focus {
+      background: #ffffff;
+      border-color: #2563eb;
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+    }
+    input.confirmed-input {
+      width: 100%;
+      background: #eff6ff;
+      border: 1px solid #93c5fd;
+      border-radius: 3px;
+      padding: 2px 4px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #1e40af;
+      text-align: right;
+      outline: none;
+    }
+    input.confirmed-input:focus {
+      background: #ffffff;
+      border-color: #1d4ed8;
+      box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.25);
+    }
+    input.confirmed-input:disabled, input.cell-input:disabled, select.cell-select:disabled {
+      background: transparent;
+      border-color: transparent;
+      color: #475569;
+      cursor: not-allowed;
+    }
+    select.cell-select {
+      width: 100%;
+      background: transparent;
+      font-size: 11.5px;
+      outline: none;
+      cursor: pointer;
+    }
+    .row-minwage-warn {
+      background-color: #fef2f2 !important;
+    }
+    .row-minwage-warn td {
+      border-color: #fecaca;
+    }
+    .row-promoted {
+      background-color: rgba(254, 240, 138, 0.45) !important;
+    }
+    .row-promoted-warn {
+      background-color: rgba(254, 240, 138, 0.45) !important;
+      box-shadow: inset 0 0 0 1px #f87171;
+    }
+    /* Floating Toast Notification */
+    #floatingToast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 9999;
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+    #floatingToast.toast-visible {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Top Header -->
+  <header class="bg-slate-900 text-white px-5 py-3 border-b border-slate-800 flex items-center justify-between gap-6">
+    <div class="flex items-center gap-3 shrink-0">
+      <span class="text-base font-bold tracking-tight whitespace-nowrap">대성스틸 임금인상 시뮬레이터</span>
+      <span id="headerYearStatus" class="text-xs text-slate-300 font-normal whitespace-nowrap">· 2027년 시뮬레이션 작성중</span>
+    </div>
+
+    <nav class="hidden lg:flex items-center gap-5 text-xs text-slate-300">
+      <button onclick="resetToSample()" class="hover:text-white transition-colors whitespace-nowrap">샘플 데이터 초기화</button>
+      <button onclick="triggerExcelUpload()" class="hover:text-white transition-colors whitespace-nowrap">엑셀 불러오기(.xlsx)</button>
+      <button onclick="exportToExcel()" class="hover:text-white transition-colors whitespace-nowrap">결과 엑셀 다운로드(.xlsx)</button>
+      <button id="btnDbLoad" onclick="loadFromGoogleSheets()" class="hover:text-white transition-colors whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed">DB에서 연도 불러오기</button>
+      <button id="btnDbSave" onclick="postToGoogleSheets('saveYear')" class="hover:text-white transition-colors whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed">DB에 저장</button>
+    </nav>
+
+    <div class="flex items-center gap-2 shrink-0">
+      <button onclick="openDbModal()" class="px-3 py-1.5 text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 rounded transition-colors whitespace-nowrap">
+        DB 설정
+      </button>
+    </div>
+  </header>
+
+  <input type="file" id="excelFileInput" accept=".xlsx,.xls" class="hidden" onchange="handleExcelUpload(event)" />
+
+  <!-- Main Workspace -->
+  <main class="flex-1 px-4 py-3 max-w-[1920px] w-full mx-auto space-y-3">
+    <!-- Summary KPI Strip (6 Cards) -->
+    <section class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5">
+      <div class="bg-white border border-slate-200 rounded px-3.5 py-2.5">
+        <div class="text-[11px] text-slate-500 font-medium flex items-center justify-between">
+          <span>시뮬레이션 대상 인원</span>
+          <span id="kpiMinWageWarnCount" class="text-[11px] text-red-600 font-semibold hidden">미달 0명</span>
+        </div>
+        <div class="mt-1 flex items-baseline gap-1">
+          <span id="kpiTotalCount" class="text-xl font-bold text-slate-900 font-num">10</span>
+          <span class="text-xs text-slate-500">명</span>
+          <span id="kpiFilterSub" class="text-[11px] text-slate-400 ml-1"></span>
+        </div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded px-3.5 py-2.5">
+        <div id="kpiLabelBaseAnnual" class="text-[11px] text-slate-500 font-medium">2026년 총 연급여 (현행)</div>
+        <div class="mt-1 flex items-baseline gap-1">
+          <span id="kpiBaseAnnual" class="text-lg font-bold text-slate-800 font-num">0</span>
+          <span class="text-xs text-slate-500">원</span>
+        </div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded px-3.5 py-2.5">
+        <div id="kpiLabelNextAnnual" class="text-[11px] text-slate-500 font-medium">2027년 총 연급여 (적용)</div>
+        <div class="mt-1 flex items-baseline gap-1">
+          <span id="kpiNextAnnual" class="text-lg font-bold text-blue-700 font-num">0</span>
+          <span class="text-xs text-slate-500">원</span>
+        </div>
+      </div>
+
+      <div class="bg-slate-900 text-white border border-slate-800 rounded px-3.5 py-2.5">
+        <div class="text-[11px] text-slate-300 font-medium">총 연간 추가 소요 예산 (증가액)</div>
+        <div class="mt-1 flex items-baseline gap-1">
+          <span id="kpiDiffAnnual" class="text-lg font-bold text-amber-300 font-num">+0</span>
+          <span class="text-xs text-slate-300">원</span>
+          <span id="kpiDiffMonthly" class="text-[11px] text-slate-400 font-num ml-auto">월 +0원</span>
+        </div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded px-3.5 py-2.5">
+        <div class="text-[11px] text-slate-500 font-medium">평균 기본급 인상률</div>
+        <div class="mt-1 flex items-baseline gap-1">
+          <span id="kpiAvgBaseRate" class="text-xl font-bold text-emerald-700 font-num">0.00</span>
+          <span class="text-xs text-slate-500">%</span>
+          <span id="kpiAvgBaseDiff" class="text-[11px] text-slate-400 font-num ml-auto">평균 +0원</span>
+        </div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded px-3.5 py-2.5">
+        <div class="text-[11px] text-slate-500 font-medium">평균 실질 총급여 인상률</div>
+        <div class="mt-1 flex items-baseline gap-1">
+          <span id="kpiAvgTotalRate" class="text-xl font-bold text-indigo-700 font-num">0.00</span>
+          <span class="text-xs text-slate-500">%</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Control Panel -->
+    <section class="bg-white border border-slate-200 rounded p-3 space-y-2.5">
+      <!-- Row 1: Year Selector, Minimum Wage, Excel & DB Controls, Lock/Rollover -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pb-2.5 border-b border-slate-100">
+        <div class="flex flex-wrap items-center gap-3">
+          <!-- Calendar-Style Year Picker Popover -->
+          <div id="yearPickerContainer" class="relative flex items-center gap-2">
+            <label class="text-xs font-semibold text-slate-700 whitespace-nowrap">적용 연도</label>
+            <button id="yearPickerBtn" type="button" onclick="toggleYearPicker()" class="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-bold bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded text-slate-900 transition-colors whitespace-nowrap">
+              <span>📅</span>
+              <span id="yearPickerBtnLabel" class="font-num">2027년</span>
+              <span id="yearPickerLockBadge" class="hidden text-blue-700 text-[11px]" title="확정됨">🔒</span>
+              <span class="text-[10px] text-slate-500">▼</span>
+            </button>
+
+            <!-- Year Picker Popover -->
+            <div id="yearPickerPopover" class="hidden absolute left-0 top-full mt-1.5 z-50 w-72 bg-white border border-slate-200 rounded-lg shadow-xl p-3 space-y-2.5">
+              <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+                <button type="button" onclick="shiftYearGrid(-12)" class="px-2 py-0.5 text-xs font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded" title="이전 12년">&lt;</button>
+                <span id="yearGridRangeLabel" class="text-xs font-bold text-slate-800 font-num">2024년 ~ 2035년</span>
+                <button type="button" onclick="shiftYearGrid(12)" class="px-2 py-0.5 text-xs font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded" title="다음 12년">&gt;</button>
+              </div>
+              <div id="yearPickerGrid" class="grid grid-cols-4 gap-1.5"></div>
+              <div id="yearPickerConfirmBox" class="hidden pt-2 border-t border-slate-100 space-y-2">
+                <div id="yearPickerConfirmText" class="text-[11px] text-slate-700 leading-snug"></div>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" onclick="confirmCreateYear(true)" class="flex-1 px-2 py-1.5 text-[11px] font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded whitespace-nowrap">기초 복사 생성</button>
+                  <button type="button" onclick="confirmCreateYear(false)" class="px-2 py-1.5 text-[11px] font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded whitespace-nowrap">빈 시트</button>
+                  <button type="button" onclick="cancelCreateYear()" class="px-2 py-1.5 text-[11px] text-slate-500 hover:text-slate-800 rounded whitespace-nowrap">취소</button>
+                </div>
+              </div>
+              <div id="yearPickerLegend" class="pt-2 border-t border-slate-100 flex items-center justify-between text-[10.5px] text-slate-500">
+                <div class="flex items-center gap-2.5">
+                  <span class="inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block"></span>작성중</span>
+                  <span class="inline-flex items-center gap-1"><span class="text-blue-600 text-[10px]">🔒</span>확정됨</span>
+                </div>
+                <span>미생성 연도 클릭 시 생성</span>
+              </div>
+            </div>
+          </div>
+
+          <span class="text-slate-300">|</span>
+
+          <!-- Minimum Wage Input -->
+          <div class="flex items-center gap-1.5">
+            <label id="labelMinWage" class="text-xs font-semibold text-slate-700 whitespace-nowrap">2027년 최저시급</label>
+            <div class="relative flex items-center">
+              <input type="text" id="minWageInput" value="10,700" oninput="handleMinWageInput(this.value)" class="w-24 px-2 py-1 text-xs font-bold text-right font-num bg-amber-50/70 border border-amber-300 rounded text-slate-900 focus:outline-none focus:border-amber-600" />
+              <span class="ml-1 text-xs text-slate-600">원</span>
+            </div>
+            <span id="minWageMonthlyText" class="text-[11px] text-slate-500 font-num whitespace-nowrap">(월 209h 환산: 2,236,300원)</span>
+          </div>
+        </div>
+
+        <!-- Right side actions: Excel IO & Rollover -->
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button onclick="triggerExcelUpload()" class="px-2.5 py-1 text-xs font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 rounded transition-colors whitespace-nowrap">
+            엑셀 업로드
+          </button>
+          <button onclick="exportToExcel()" class="px-2.5 py-1 text-xs font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 rounded transition-colors whitespace-nowrap">
+            엑셀 다운로드 (<span id="btnExportFileName">2027년_대성스틸_임금인상안.xlsx</span>)
+          </button>
+          <button id="btnUnlockYear" onclick="unlockCurrentYear()" class="hidden px-3 py-1 text-xs font-semibold text-amber-800 bg-amber-100 hover:bg-amber-200 border border-amber-300 rounded transition-colors whitespace-nowrap">
+            확정 해제 (재수정)
+          </button>
+          <button id="btnConfirmRollover" onclick="confirmAndRolloverYear()" class="px-3 py-1 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded transition-colors whitespace-nowrap">
+            해당 연도 임금 확정 및 차년도 자동 세팅
+          </button>
+        </div>
+      </div>
+
+      <!-- Row 2: Step 1 (Bulk / Grade / Promoted Rate) & Step 2 (Unit Rounding / Truncation) -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-2.5 items-stretch">
+        <!-- Step 1: Rate Application -->
+        <div class="xl:col-span-8 flex flex-wrap items-center gap-x-2.5 gap-y-2 bg-slate-50 px-3 py-2 rounded border border-slate-200/80">
+          <span class="text-xs font-bold text-slate-800 whitespace-nowrap">Step 1. 1차 산정</span>
+          <div class="flex items-center gap-1">
+            <label class="text-xs text-slate-600 whitespace-nowrap">일괄 인상률</label>
+            <input type="number" id="bulkRateInput" value="3.0" step="0.1" class="w-15 px-1.5 py-1 text-xs font-bold text-right font-num bg-white border border-slate-300 rounded focus:outline-none focus:border-blue-600" />
+            <span class="text-xs text-slate-600">%</span>
+            <button onclick="applyStep1BulkRate()" class="ml-0.5 px-2 py-1 text-xs font-semibold text-white bg-slate-800 hover:bg-slate-900 rounded transition-colors whitespace-nowrap">
+              일괄 적용
+            </button>
+          </div>
+
+          <span class="text-slate-300 hidden sm:inline">|</span>
+
+          <!-- Grade Differentiated Rate -->
+          <div class="flex flex-wrap items-center gap-1 text-[11px]">
+            <span class="font-semibold text-slate-700">등급별:</span>
+            <label class="flex items-center gap-0.5">S<input type="number" id="rateS" value="5.0" step="0.5" class="w-10 px-1 py-0.5 text-right font-num bg-white border border-slate-300 rounded" /></label>
+            <label class="flex items-center gap-0.5">A<input type="number" id="rateA" value="4.0" step="0.5" class="w-10 px-1 py-0.5 text-right font-num bg-white border border-slate-300 rounded" /></label>
+            <label class="flex items-center gap-0.5">B<input type="number" id="rateB" value="3.0" step="0.5" class="w-10 px-1 py-0.5 text-right font-num bg-white border border-slate-300 rounded" /></label>
+            <label class="flex items-center gap-0.5">C<input type="number" id="rateC" value="2.0" step="0.5" class="w-10 px-1 py-0.5 text-right font-num bg-white border border-slate-300 rounded" /></label>
+            <label class="flex items-center gap-0.5">D<input type="number" id="rateD" value="0.0" step="0.5" class="w-10 px-1 py-0.5 text-right font-num bg-white border border-slate-300 rounded" /></label>
+            <button onclick="applyStep1GradeRates()" class="px-2 py-1 text-xs font-medium text-slate-800 bg-white hover:bg-slate-100 border border-slate-300 rounded transition-colors whitespace-nowrap">
+              등급별 적용
+            </button>
+          </div>
+
+          <span class="text-slate-300 hidden sm:inline">|</span>
+
+          <!-- Promoted Differentiated Rate -->
+          <div class="flex items-center gap-1 px-2 py-0.5 rounded bg-amber-50 border border-amber-300/80">
+            <label class="text-xs font-semibold text-amber-900 whitespace-nowrap">승진자 일괄</label>
+            <input type="number" id="promotedBulkRateInput" value="5.0" step="0.1" oninput="handlePromotedRateInput(this.value)" class="w-14 px-1.5 py-0.5 text-xs font-bold text-right font-num bg-white border border-amber-300 rounded text-amber-950 focus:outline-none focus:border-amber-600" />
+            <span class="text-xs text-amber-800">%</span>
+            <button onclick="applyStep1PromotedRate()" class="ml-0.5 px-2 py-0.5 text-xs font-semibold text-amber-950 bg-amber-300 hover:bg-amber-400 border border-amber-400 rounded transition-colors whitespace-nowrap">
+              승진자만 적용
+            </button>
+          </div>
+        </div>
+
+        <!-- Step 2: Unit Adjustment & Reverse Calculation -->
+        <div class="xl:col-span-4 flex flex-wrap items-center justify-between gap-2 bg-blue-50/60 px-3 py-2 rounded border border-blue-200/80">
+          <div class="flex items-center gap-1.5">
+            <span class="text-xs font-bold text-blue-950 whitespace-nowrap">Step 2. 단위 정리</span>
+            <span class="text-[11px] text-blue-700 hidden 2xl:inline">(인상률 역산)</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-1">
+            <button onclick="applyStep2UnitAdjust(1000, 'round')" class="px-2 py-1 text-xs font-medium text-blue-900 bg-white hover:bg-blue-50 border border-blue-300 rounded transition-colors whitespace-nowrap">
+              천원 반올림
+            </button>
+            <button onclick="applyStep2UnitAdjust(1000, 'floor')" class="px-2 py-1 text-xs font-medium text-blue-900 bg-white hover:bg-blue-50 border border-blue-300 rounded transition-colors whitespace-nowrap">
+              천원 절사
+            </button>
+            <button onclick="applyStep2UnitAdjust(10000, 'round')" class="px-2 py-1 text-xs font-medium text-blue-900 bg-white hover:bg-blue-50 border border-blue-300 rounded transition-colors whitespace-nowrap">
+              만원 반올림
+            </button>
+            <button onclick="applyStep2UnitAdjust(10000, 'floor')" class="px-2 py-1 text-xs font-medium text-blue-900 bg-white hover:bg-blue-50 border border-blue-300 rounded transition-colors whitespace-nowrap">
+              만원 절사
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 3: Search/Filter & Employee Add/Delete/Promote -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="filterJobType" onchange="renderTable()" class="px-2 py-1 text-xs bg-white border border-slate-300 rounded text-slate-700">
+            <option value="ALL">전체 직종</option>
+            <option value="사무직">사무직</option>
+            <option value="생산직">생산직</option>
+          </select>
+
+          <select id="filterDept" onchange="renderTable()" class="px-2 py-1 text-xs bg-white border border-slate-300 rounded text-slate-700">
+            <option value="ALL">전체 부서(팀)</option>
+          </select>
+
+          <input type="text" id="filterName" oninput="renderTable()" placeholder="성명/직급 검색..." class="w-36 px-2.5 py-1 text-xs bg-white border border-slate-300 rounded text-slate-800 focus:outline-none focus:border-blue-600" />
+
+          <label class="flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer select-none px-2 py-1 rounded hover:bg-slate-50">
+            <input type="checkbox" id="filterMinWageOnly" onchange="renderTable()" class="rounded border-slate-300 text-red-600 focus:ring-red-500" />
+            <span>최저임금 미달자만 보기</span>
+          </label>
+
+          <label class="flex items-center gap-1.5 text-xs font-medium text-amber-900 cursor-pointer select-none px-2 py-1 rounded bg-amber-50/70 hover:bg-amber-100/80 border border-amber-200/80">
+            <input type="checkbox" id="filterPromotedOnly" onchange="renderTable()" class="rounded border-amber-400 text-amber-600 focus:ring-amber-500" />
+            <span>승진자만 보기</span>
+          </label>
+
+          <span id="promotedCountBadge" class="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold rounded border font-num whitespace-nowrap bg-slate-100 text-slate-600 border-slate-200">
+            승진 대상: 0명
+          </span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-[11px] text-slate-500 mr-1 hidden 2xl:inline">팁: 확정 기본급 입력란에서 Enter 또는 ↑/↓ 키로 연속 입력 가능</span>
+          <button onclick="bulkTogglePromotion()" class="px-2.5 py-1 text-xs font-semibold text-amber-950 bg-amber-100 hover:bg-amber-200 border border-amber-300 rounded transition-colors whitespace-nowrap">
+            선택 인원 승진 지정/해제
+          </button>
+          <button onclick="addEmployeeRow()" class="px-2.5 py-1 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded transition-colors whitespace-nowrap">
+            + 직원 추가
+          </button>
+          <button onclick="deleteSelectedEmployees()" class="px-2.5 py-1 text-xs font-medium text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 rounded transition-colors whitespace-nowrap">
+            선택 삭제
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <datalist id="rankOptions"></datalist>
+
+    <!-- Compact Zero-Horizontal-Scroll Data Table -->
+    <section class="bg-white border border-slate-200 rounded overflow-hidden">
+      <div class="w-full overflow-x-auto">
+        <table id="wageTable">
+          <colgroup>
+            <col style="width: 22px;" /> <!-- Checkbox -->
+            <col style="width: 24px;" /> <!-- NO -->
+            <col style="width: 44px;" /> <!-- 직종 -->
+            <col style="width: 54px;" /> <!-- 부서 -->
+            <col style="width: 52px;" /> <!-- 성명 -->
+            <col style="width: 50px;" /> <!-- 직급 -->
+            <col style="width: 44px;" /> <!-- 승진 -->
+            <col style="width: 86px;" /> <!-- 최초입사일 -->
+            <col style="width: 86px;" /> <!-- 최근승진일 -->
+            <col style="width: 34px;" /> <!-- 연장h -->
+            <col style="width: 72px;" /> <!-- 기준 기본급 -->
+            <col style="width: 54px;" /> <!-- 현행 통상시급 -->
+            <col style="width: 60px;" /> <!-- 현행 연장수당 -->
+            <col style="width: 72px;" /> <!-- 현행 월급여 -->
+            <col style="width: 82px;" /> <!-- 현행 연급여 -->
+            <col style="width: 32px;" /> <!-- 등급 -->
+            <col style="width: 58px;" /> <!-- 인상률(%) -->
+            <col style="width: 72px;" /> <!-- 1차 산정 기본급 -->
+            <col style="width: 88px;" /> <!-- 적용 확정 기본급 (Input) -->
+            <col style="width: 64px;" /> <!-- 기본급 인상액 -->
+            <col style="width: 58px;" /> <!-- 차기 통상시급 -->
+            <col style="width: 60px;" /> <!-- 차기 연장수당 -->
+            <col style="width: 72px;" /> <!-- 차기 월급여 -->
+            <col style="width: 82px;" /> <!-- 차기 연급여 -->
+            <col style="width: 70px;" /> <!-- 급여인상액(연) -->
+            <col style="width: 46px;" /> <!-- 총인상률 -->
+          </colgroup>
+          <thead>
+            <tr>
+              <th rowspan="2"><input type="checkbox" id="checkAll" onchange="toggleSelectAll(this.checked)" /></th>
+              <th rowspan="2">NO</th>
+              <th rowspan="2">직종</th>
+              <th rowspan="2">팀명</th>
+              <th rowspan="2">성명</th>
+              <th rowspan="2">직급</th>
+              <th rowspan="2" class="bg-amber-50 text-amber-900" style="padding: 4px 2px;">승진</th>
+              <th rowspan="2">최초입사일</th>
+              <th rowspan="2">최근승진일</th>
+              <th rowspan="2">연장<br/>(h)</th>
+              <th colspan="5" id="thGroupBaseYear" class="bg-slate-100 text-slate-700">2026년 현행 급여 내역</th>
+              <th colspan="5" id="thGroupSim" class="bg-blue-50 text-blue-900">2027년 기본급 산정 및 확정 (Step 1 · 2)</th>
+              <th colspan="6" id="thGroupNextYear" class="bg-emerald-50/70 text-emerald-950">2027년 적용 급여 및 연간 소요액</th>
+            </tr>
+            <tr>
+              <!-- 현행 5개 표시 (자격수당·기타수당 내부 유지, 화면 숨김) -->
+              <th id="thBaseSalary" class="bg-slate-100">2026 기본급</th>
+              <th class="bg-slate-100">통상시급</th>
+              <th class="bg-slate-100">연장수당</th>
+              <th class="bg-slate-100">현행 월급여</th>
+              <th class="bg-slate-100">현행 연급여</th>
+              <!-- 시뮬레이션 5개 -->
+              <th class="bg-blue-50 text-blue-900">등급</th>
+              <th class="bg-blue-50 text-blue-900">인상률(%)</th>
+              <th class="bg-blue-50 text-blue-900">1차 산정</th>
+              <th id="thConfirmedSalary" class="bg-blue-100/90 text-blue-950 font-bold">2027 확정기본급</th>
+              <th class="bg-blue-50 text-blue-900">기본급인상액</th>
+              <!-- 차기 6개 -->
+              <th class="bg-emerald-50/70 text-emerald-950">차기 시급</th>
+              <th class="bg-emerald-50/70 text-emerald-950">차기 연장</th>
+              <th class="bg-emerald-50/70 text-emerald-950">차기 월급여</th>
+              <th class="bg-emerald-50/70 text-emerald-950">차기 연급여</th>
+              <th class="bg-emerald-50/70 text-emerald-950">연간 인상액</th>
+              <th class="bg-emerald-50/70 text-emerald-950">총인상률</th>
+            </tr>
+          </thead>
+          <tbody id="wageTableBody">
+          </tbody>
+          <tfoot id="wageTableFoot" class="bg-slate-100 font-bold text-slate-900">
+          </tfoot>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Google Sheets DB Modal -->
+  <div id="dbModal" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white border border-slate-200 rounded-lg max-w-xl w-full p-5 space-y-4 shadow-xl">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <h2 class="text-sm font-bold text-slate-900">Google Sheets DB 연동 설정 (Google Apps Script)</h2>
+        <button onclick="closeDbModal()" class="text-xs text-slate-500 hover:text-slate-800">닫기 ✕</button>
+      </div>
+      <div class="space-y-3 text-xs text-slate-600">
+        <div>
+          <label class="block font-semibold text-slate-800 mb-1">Google Apps Script 웹 앱 URL</label>
+          <input type="url" id="gasUrlInput" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 text-xs border border-slate-300 rounded focus:outline-none focus:border-blue-600" />
+          <p class="mt-1 text-[11px] text-slate-500">URL을 저장하면 상단 [DB에서 연도 불러오기] 및 [DB에 저장 및 확정] 버튼이 즉시 활성화됩니다. 미설정 시에도 모든 데이터는 브라우저(localStorage)에 자동 저장됩니다.</p>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+        <button onclick="clearGasUrl()" class="px-3 py-1.5 text-xs text-red-600 hover:bg-red-50 rounded">연동 해제</button>
+        <button onclick="closeDbModal()" class="px-3 py-1.5 text-xs text-slate-600 bg-slate-100 hover:bg-slate-200 rounded">취소</button>
+        <button onclick="saveGasUrl()" class="px-4 py-1.5 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded">URL 저장</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Toast Notification (Fixed bottom-right, zero layout shift) -->
+  <div id="floatingToast" role="status" aria-live="polite" class="max-w-md px-4 py-2.5 rounded-lg border shadow-xl flex items-center gap-2.5 text-xs font-medium bg-slate-900 text-slate-50 border-slate-700">
+    <span id="toastIcon" class="shrink-0 text-sm"></span>
+    <span id="toastMessage" class="leading-snug"></span>
+    <button type="button" onclick="hideToast()" aria-label="알림 닫기" class="ml-2 px-1 py-0.5 rounded hover:bg-white/15 opacity-80 hover:opacity-100 shrink-0 text-sm leading-none">&times;</button>
+  </div>
+
+  <script>
+    // --- 1. 상수 및 기본 샘플 데이터 (10명) ---
+    const STORAGE_KEY = 'DAESUNG_WAGE_SIMULATOR_V1';
+    const GAS_URL_KEY = 'DAESUNG_WAGE_GAS_URL';
+
+    function getTodayDateString() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function normalizeDateString(val) {
+      if (val === null || val === undefined || val === '') return '';
+      if (typeof val === 'number' && val > 10000 && val < 90000) {
+        const utcMs = Math.round((val - 25569) * 86400 * 1000);
+        const dt = new Date(utcMs);
+        const y = dt.getUTCFullYear();
+        const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+        const d = String(dt.getUTCDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+      const str = String(val).trim();
+      const digits = str.replace(/[^0-9]/g, '');
+      if (digits.length === 8) {
+        return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`;
+      }
+      return str.replace(/[./]/g, '-').slice(0, 10);
+    }
+
+    function getInitialSampleEmployees() {
+      const raw = [
+        { id: 1, no: 1, jobType: '사무직', dept: '관리팀', name: '김태호', rank: '부장', hireDate: '2012-03-02', promoDate: '2023-01-01', serviceYears: 15, grade: 'A', overtimeHours: 40, baseSalary: 4250000, qualAllowance: 150000, otherAllowance: 200000, rate: 4.0 },
+        { id: 2, no: 2, jobType: '사무직', dept: '관리팀', name: '박지연', rank: '과장', hireDate: '2017-05-15', promoDate: '2024-01-01', serviceYears: 10, grade: 'S', overtimeHours: 40, baseSalary: 3320000, qualAllowance: 100000, otherAllowance: 100000, rate: 5.0 },
+        { id: 3, no: 3, jobType: '사무직', dept: '영업팀', name: '이승훈', rank: '차장', hireDate: '2014-09-01', promoDate: '2022-01-01', serviceYears: 13, grade: 'B', overtimeHours: 40, baseSalary: 3780000, qualAllowance: 100000, otherAllowance: 150000, rate: 3.0 },
+        { id: 4, no: 4, jobType: '사무직', dept: '영업팀', name: '최수진', rank: '대리', hireDate: '2021-02-01', promoDate: '2024-03-01', serviceYears: 6, grade: 'A', overtimeHours: 40, baseSalary: 2680000, qualAllowance: 50000, otherAllowance: 80000, rate: 4.0 },
+        { id: 5, no: 5, jobType: '사무직', dept: '구매팀', name: '정민규', rank: '사원', hireDate: '2024-01-10', promoDate: '2024-01-10', serviceYears: 3, grade: 'B', overtimeHours: 0, baseSalary: 2180000, qualAllowance: 0, otherAllowance: 50000, rate: 3.0 },
+        { id: 6, no: 6, jobType: '생산직', dept: '생산1팀', name: '강동원', rank: '반장', hireDate: '2010-07-12', promoDate: '2021-01-01', serviceYears: 17, grade: 'S', overtimeHours: 52, baseSalary: 3560000, qualAllowance: 150000, otherAllowance: 150000, rate: 5.0 },
+        { id: 7, no: 7, jobType: '생산직', dept: '생산1팀', name: '윤상현', rank: '조장', hireDate: '2016-11-20', promoDate: '2023-07-01', serviceYears: 11, grade: 'B', overtimeHours: 52, baseSalary: 2940000, qualAllowance: 100000, otherAllowance: 100000, rate: 3.0 },
+        { id: 8, no: 8, jobType: '생산직', dept: '생산1팀', name: '장기용', rank: '사원', hireDate: '2023-04-03', promoDate: '2023-04-03', serviceYears: 4, grade: 'C', overtimeHours: 50, baseSalary: 2190000, qualAllowance: 0, otherAllowance: 50000, rate: 2.0 },
+        { id: 9, no: 9, jobType: '생산직', dept: '생산2팀', name: '한석규', rank: '조장', hireDate: '2015-08-17', promoDate: '2022-07-01', serviceYears: 12, grade: 'A', overtimeHours: 50, baseSalary: 3120000, qualAllowance: 120000, otherAllowance: 100000, rate: 4.0 },
+        { id: 10, no: 10, jobType: '생산직', dept: '품질관리팀', name: '오민석', rank: '대리', hireDate: '2019-06-01', promoDate: '2023-01-01', serviceYears: 8, grade: 'B', overtimeHours: 50, baseSalary: 2750000, qualAllowance: 100000, otherAllowance: 80000, rate: 3.0 }
+      ];
+      return raw.map(emp => {
+        const raiseAmt = Math.floor(emp.baseSalary * (emp.rate / 100));
+        const step1Salary = emp.baseSalary + raiseAmt;
+        return {
+          ...emp,
+          step1Salary,
+          confirmedSalary: step1Salary,
+          isManual: false
+        };
+      });
+    }
+
+    // --- 2. 핵심 양방향 급여 계산 함수 (모든 금액 원 단위 절사 Math.floor) ---
+    function calculateEmployeeRow(emp) {
+      const baseSalary = Math.floor(Number(emp.baseSalary) || 0);
+      const qualAllowance = Math.floor(Number(emp.qualAllowance) || 0);
+      const otherAllowance = Math.floor(Number(emp.otherAllowance) || 0);
+      const overtimeHours = Number(emp.overtimeHours) || 0;
+
+      // 1) 현행(기초) 급여 계산
+      const currentHourlyWage = Math.floor((baseSalary + qualAllowance) / 209);
+      const currentOvertimePay = Math.floor(currentHourlyWage * 1.5 * overtimeHours);
+      const currentMonthlyPay = baseSalary + qualAllowance + otherAllowance + currentOvertimePay;
+      const currentAnnualPay = currentMonthlyPay * 12;
+
+      // 2) 확정 기본급 및 역산
+      const confirmedSalary = Math.floor(Number(emp.confirmedSalary) || baseSalary);
+      const step1Salary = Math.floor(Number(emp.step1Salary) || confirmedSalary);
+      const baseRaiseAmount = confirmedSalary - baseSalary;
+      const appliedRate = baseSalary > 0 ? ((confirmedSalary - baseSalary) / baseSalary) * 100 : 0;
+
+      // 3) 차기 급여 계산
+      const nextHourlyWage = Math.floor((confirmedSalary + qualAllowance) / 209);
+      const nextOvertimePay = Math.floor(nextHourlyWage * 1.5 * overtimeHours);
+      const nextMonthlyPay = confirmedSalary + qualAllowance + otherAllowance + nextOvertimePay;
+      const nextAnnualPay = nextMonthlyPay * 12;
+
+      const annualRaiseAmount = nextAnnualPay - currentAnnualPay;
+      const totalRaiseRate = currentAnnualPay > 0 ? ((nextAnnualPay - currentAnnualPay) / currentAnnualPay) * 100 : 0;
+
+      return {
+        ...emp,
+        baseSalary,
+        qualAllowance,
+        otherAllowance,
+        overtimeHours,
+        currentHourlyWage,
+        currentOvertimePay,
+        currentMonthlyPay,
+        currentAnnualPay,
+        step1Salary,
+        confirmedSalary,
+        baseRaiseAmount,
+        appliedRate,
+        nextHourlyWage,
+        nextOvertimePay,
+        nextMonthlyPay,
+        nextAnnualPay,
+        annualRaiseAmount,
+        totalRaiseRate
+      };
+    }
+
+    // --- 3. 상태 관리 (연도별 데이터셋) ---
+    const STANDARD_RANKS = ['사원', '주임', '대리', '과장', '차장', '부장', '조장', '반장', '직장', '실장', '이사'];
+
+    let appState = {
+      currentYear: 2027,
+      years: {
+        2027: {
+          year: 2027,
+          locked: false,
+          minHourlyWage: 10700,
+          bulkRate: 3.0,
+          promotedBulkRate: 5.0,
+          gradeRates: { S: 5.0, A: 4.0, B: 3.0, C: 2.0, D: 0.0 },
+          employees: getInitialSampleEmployees()
+        }
+      }
+    };
+    let selectedIds = new Set();
+
+    function loadStateFromStorage() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && parsed.years && Object.keys(parsed.years).length > 0) {
+            appState = parsed;
+          }
+        }
+      } catch (e) {
+        console.error('Failed to load state:', e);
+      }
+    }
+
+    function saveStateToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        console.error('Failed to save state:', e);
+      }
+    }
+
+    function getCurrentYearData() {
+      return appState.years[appState.currentYear];
+    }
+
+    function formatNumber(n) {
+      return Math.floor(Number(n) || 0).toLocaleString('ko-KR');
+    }
+
+    let toastTimeoutId = null;
+
+    function showToast(msg, type = 'info') {
+      const toastEl = document.getElementById('floatingToast');
+      const iconEl = document.getElementById('toastIcon');
+      const textEl = document.getElementById('toastMessage');
+
+      if (toastTimeoutId) clearTimeout(toastTimeoutId);
+
+      let colorClasses = 'bg-slate-900 text-slate-50 border-slate-700';
+      let iconText = 'ℹ';
+      if (type === 'error') {
+        colorClasses = 'bg-red-950 text-red-50 border-red-700';
+        iconText = '⚠';
+      } else if (type === 'success') {
+        colorClasses = 'bg-emerald-950 text-emerald-50 border-emerald-700';
+        iconText = '✓';
+      }
+
+      toastEl.className = `max-w-md px-4 py-2.5 rounded-lg border shadow-xl flex items-center gap-2.5 text-xs font-medium ${colorClasses} toast-visible`;
+      iconEl.textContent = iconText;
+      textEl.textContent = msg;
+
+      toastTimeoutId = setTimeout(() => {
+        hideToast();
+      }, 2500);
+    }
+
+    function hideToast() {
+      const toastEl = document.getElementById('floatingToast');
+      if (toastTimeoutId) {
+        clearTimeout(toastTimeoutId);
+        toastTimeoutId = null;
+      }
+      toastEl.classList.remove('toast-visible');
+    }
+
+    // --- Year Picker Popover State & Rendering ---
+    let isYearPickerOpen = false;
+    let yearGridStart = 2024;
+    let pendingCreateYear = null;
+    let dbYearsMeta = {};
+
+    function findBestSourceYear(newYear) {
+      const existing = Object.keys(appState.years).map(Number).sort((a, b) => a - b);
+      const prior = existing.filter(y => y < newYear);
+      return prior.length > 0 ? prior[prior.length - 1] : Number(appState.currentYear);
+    }
+
+    function toggleYearPicker() {
+      const popover = document.getElementById('yearPickerPopover');
+      isYearPickerOpen = !isYearPickerOpen;
+      if (isYearPickerOpen) {
+        const curY = Number(appState.currentYear);
+        yearGridStart = 2024 + Math.floor((curY - 2024) / 12) * 12;
+        pendingCreateYear = null;
+        renderYearPickerGrid();
+        popover.classList.remove('hidden');
+        if (localStorage.getItem(GAS_URL_KEY)) {
+          fetchDbYearsList(true);
+        }
+      } else {
+        popover.classList.add('hidden');
+        pendingCreateYear = null;
+      }
+    }
+
+    function closeYearPicker() {
+      isYearPickerOpen = false;
+      pendingCreateYear = null;
+      const popover = document.getElementById('yearPickerPopover');
+      if (popover) popover.classList.add('hidden');
+    }
+
+    function shiftYearGrid(delta) {
+      yearGridStart += delta;
+      pendingCreateYear = null;
+      renderYearPickerGrid();
+    }
+
+    async function handleYearCellClick(year) {
+      if (appState.years[year]) {
+        appState.currentYear = year;
+        selectedIds.clear();
+        saveStateToStorage();
+        closeYearPicker();
+        syncYearUI();
+        showToast(`${year}년 임금 시뮬레이션 데이터로 전환했습니다.`, 'info');
+      } else if (localStorage.getItem(GAS_URL_KEY) && dbYearsMeta[year]) {
+        closeYearPicker();
+        await loadFromGoogleSheets(year);
+      } else {
+        pendingCreateYear = year;
+        renderYearPickerGrid();
+      }
+    }
+
+    function confirmCreateYear(copyFromSource) {
+      if (pendingCreateYear === null) return;
+      const newYear = pendingCreateYear;
+      const sourceYear = findBestSourceYear(newYear);
+      if (copyFromSource) {
+        createRolloverYearDataset(sourceYear, newYear);
+      } else {
+        const sourceData = appState.years[sourceYear];
+        appState.years[newYear] = {
+          year: newYear,
+          locked: false,
+          minHourlyWage: sourceData ? sourceData.minHourlyWage : 10700,
+          bulkRate: 3.0,
+          promotedBulkRate: 5.0,
+          gradeRates: { S: 5.0, A: 4.0, B: 3.0, C: 2.0, D: 0.0 },
+          employees: []
+        };
+      }
+      appState.currentYear = newYear;
+      selectedIds.clear();
+      saveStateToStorage();
+      closeYearPicker();
+      syncYearUI();
+      showToast(
+        copyFromSource
+          ? `${sourceYear}년 확정 기본급을 기초로 ${newYear}년 데이터셋을 생성했습니다.`
+          : `${newYear}년 빈 데이터셋을 생성했습니다.`,
+        'success'
+      );
+    }
+
+    function cancelCreateYear() {
+      pendingCreateYear = null;
+      renderYearPickerGrid();
+    }
+
+    function renderYearPickerGrid() {
+      const curY = Number(appState.currentYear);
+      document.getElementById('yearGridRangeLabel').textContent = `${yearGridStart}년 ~ ${yearGridStart + 11}년`;
+      const grid = document.getElementById('yearPickerGrid');
+      let html = '';
+      for (let i = 0; i < 12; i++) {
+        const y = yearGridStart + i;
+        const ds = appState.years[y];
+        const dbMeta = dbYearsMeta[y];
+        const exists = Boolean(ds || dbMeta);
+        const isSelected = y === curY;
+        const isPending = y === pendingCreateYear;
+        const isYearLocked = (ds && ds.locked === true) || (!ds && dbMeta && dbMeta.locked === true);
+        const isYearDraft = exists && !isYearLocked;
+
+        let cls = 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50 hover:text-slate-900 hover:border-slate-300';
+        if (isSelected) {
+          cls = 'bg-blue-700 text-white border-blue-700 font-bold shadow-sm';
+        } else if (isPending) {
+          cls = 'bg-amber-50 text-amber-900 border-amber-400 font-bold';
+        } else if (isYearLocked) {
+          cls = 'bg-blue-50 text-blue-900 border-blue-200 font-semibold hover:bg-blue-100';
+        } else if (isYearDraft) {
+          cls = 'bg-emerald-50 text-slate-900 border-emerald-200 font-semibold hover:bg-emerald-100';
+        }
+
+        const badge = isYearLocked
+          ? `<span class="absolute top-0.5 right-1 text-[9px] ${isSelected ? 'text-blue-200' : 'text-blue-600'}">🔒</span>`
+          : isYearDraft
+          ? `<span class="w-1.5 h-1.5 rounded-full absolute top-1.5 right-1.5 ${isSelected ? 'bg-emerald-300' : 'bg-emerald-500'}"></span>`
+          : '';
+
+        const title = isYearLocked
+          ? `${y}년 · 확정됨 (LOCKED)`
+          : isYearDraft
+          ? `${y}년 · 작성중${!ds && dbMeta ? ' (DB 저장됨)' : ''}`
+          : `${y}년 · 데이터 없음 (클릭하여 생성)`;
+
+        html += `<button type="button" onclick="handleYearCellClick(${y})" title="${title}" class="relative h-9 rounded border text-xs font-num transition-colors flex items-center justify-center ${cls}"><span>${y}</span>${badge}</button>`;
+      }
+      grid.innerHTML = html;
+
+      const confirmBox = document.getElementById('yearPickerConfirmBox');
+      const legendBox = document.getElementById('yearPickerLegend');
+      if (pendingCreateYear !== null) {
+        const srcY = findBestSourceYear(pendingCreateYear);
+        document.getElementById('yearPickerConfirmText').innerHTML = `<span class="font-bold text-slate-900 font-num">${pendingCreateYear}년</span> 데이터가 없습니다. <span class="font-semibold text-blue-700 font-num">${srcY}년</span> 기초 데이터를 복사하여 생성할까요?`;
+        confirmBox.classList.remove('hidden');
+        legendBox.classList.add('hidden');
+      } else {
+        confirmBox.classList.add('hidden');
+        legendBox.classList.remove('hidden');
+      }
+    }
+
+    document.addEventListener('mousedown', (e) => {
+      if (!isYearPickerOpen) return;
+      const container = document.getElementById('yearPickerContainer');
+      if (container && !container.contains(e.target)) {
+        closeYearPicker();
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && isYearPickerOpen) {
+        closeYearPicker();
+      }
+    });
+
+    // --- 4. UI 동기화 및 렌더링 ---
+    function syncYearUI() {
+      const yData = getCurrentYearData();
+      const targetYear = Number(appState.currentYear);
+      const baseYear = targetYear - 1;
+
+      // 연도 달력 버튼 동기화
+      document.getElementById('yearPickerBtnLabel').textContent = `${targetYear}년`;
+      const lockBadge = document.getElementById('yearPickerLockBadge');
+      if (yData.locked) lockBadge.classList.remove('hidden');
+      else lockBadge.classList.add('hidden');
+      if (isYearPickerOpen) renderYearPickerGrid();
+
+      // 상단 상태 표시
+      const headerStatus = document.getElementById('headerYearStatus');
+      headerStatus.textContent = yData.locked
+        ? `· ${targetYear}년 확정완료 (LOCKED · 읽기전용)`
+        : `· ${targetYear}년 시뮬레이션 작성중 (기준연도: ${baseYear}년)`;
+
+      // 라벨 및 테이블 헤더 동기화
+      document.getElementById('kpiLabelBaseAnnual').textContent = `${baseYear}년 총 연급여 (현행)`;
+      document.getElementById('kpiLabelNextAnnual').textContent = `${targetYear}년 총 연급여 (적용)`;
+      document.getElementById('labelMinWage').textContent = `${targetYear}년 최저시급`;
+      document.getElementById('btnExportFileName').textContent = `${targetYear}년_대성스틸_임금인상안.xlsx`;
+
+      document.getElementById('thGroupBaseYear').textContent = `${baseYear}년 현행 급여 내역`;
+      document.getElementById('thGroupSim').textContent = `${targetYear}년 기본급 산정 및 확정 (Step 1 · 2)`;
+      document.getElementById('thGroupNextYear').textContent = `${targetYear}년 적용 급여 및 연간 소요액`;
+      document.getElementById('thBaseSalary').textContent = `${baseYear}년 기본급`;
+      document.getElementById('thConfirmedSalary').textContent = `${targetYear}년 확정 기본급`;
+
+      // 최저시급 및 월 환산액
+      document.getElementById('minWageInput').value = formatNumber(yData.minHourlyWage);
+      document.getElementById('minWageMonthlyText').textContent = `(월 209h 환산: ${formatNumber(yData.minHourlyWage * 209)}원)`;
+
+      // 컨트롤 값 동기화
+      document.getElementById('bulkRateInput').value = yData.bulkRate;
+      document.getElementById('promotedBulkRateInput').value = yData.promotedBulkRate !== undefined ? yData.promotedBulkRate : 5.0;
+      document.getElementById('rateS').value = yData.gradeRates.S;
+      document.getElementById('rateA').value = yData.gradeRates.A;
+      document.getElementById('rateB').value = yData.gradeRates.B;
+      document.getElementById('rateC').value = yData.gradeRates.C;
+      document.getElementById('rateD').value = yData.gradeRates.D;
+
+      // 확정 상태에 따른 버튼 토글
+      const btnUnlock = document.getElementById('btnUnlockYear');
+      const btnConfirm = document.getElementById('btnConfirmRollover');
+      if (yData.locked) {
+        btnUnlock.classList.remove('hidden');
+        btnConfirm.textContent = `${targetYear + 1}년 차년도 시뮬레이션 이동`;
+      } else {
+        btnUnlock.classList.add('hidden');
+        btnConfirm.textContent = '해당 연도 임금 확정 및 차년도 자동 세팅';
+      }
+
+      // 부서 필터 옵션 갱신
+      const deptSelect = document.getElementById('filterDept');
+      const currentDept = deptSelect.value;
+      const depts = Array.from(new Set(yData.employees.map(e => e.dept).filter(Boolean)));
+      deptSelect.innerHTML = `<option value="ALL">전체 부서(팀)</option>` +
+        depts.map(d => `<option value="${d}" ${d === currentDept ? 'selected' : ''}>${d}</option>`).join('');
+
+      // 직급 datalist 옵션 갱신
+      const rankListEl = document.getElementById('rankOptions');
+      if (rankListEl) {
+        const ranks = Array.from(new Set([...STANDARD_RANKS, ...yData.employees.map(e => e.rank).filter(Boolean)]));
+        rankListEl.innerHTML = ranks.map(r => `<option value="${r}"></option>`).join('');
+      }
+
+      renderTable();
+    }
+
+    function getFilteredEmployees() {
+      const yData = getCurrentYearData();
+      const jobType = document.getElementById('filterJobType').value;
+      const dept = document.getElementById('filterDept').value;
+      const query = document.getElementById('filterName').value.trim().toLowerCase();
+      const minWageOnly = document.getElementById('filterMinWageOnly').checked;
+      const promotedOnly = document.getElementById('filterPromotedOnly').checked;
+
+      return yData.employees.map(calculateEmployeeRow).filter(emp => {
+        if (jobType !== 'ALL' && emp.jobType !== jobType) return false;
+        if (dept !== 'ALL' && emp.dept !== dept) return false;
+        if (query && !emp.name.toLowerCase().includes(query) && !emp.rank.toLowerCase().includes(query)) return false;
+        if (minWageOnly && emp.nextHourlyWage >= yData.minHourlyWage) return false;
+        if (promotedOnly && !emp.isPromoted) return false;
+        return true;
+      });
+    }
+
+    function renderTable() {
+      const yData = getCurrentYearData();
+      const targetYear = Number(yData.year);
+      const locked = yData.locked;
+      const minHourlyWage = yData.minHourlyWage;
+      const allCalculated = yData.employees.map(calculateEmployeeRow);
+      const filtered = getFilteredEmployees();
+
+      // 승진 대상자 카운트 표시 갱신
+      const promotedCount = yData.employees.filter(e => Boolean(e.isPromoted)).length;
+      const promoBadge = document.getElementById('promotedCountBadge');
+      if (promoBadge) {
+        promoBadge.textContent = `승진 대상: ${promotedCount}명`;
+        promoBadge.className = `inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold rounded border font-num whitespace-nowrap ${
+          promotedCount > 0
+            ? 'bg-yellow-100/80 text-amber-950 border-amber-300'
+            : 'bg-slate-100 text-slate-600 border-slate-200'
+        }`;
+      }
+
+      const tbody = document.getElementById('wageTableBody');
+      if (filtered.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="26" class="py-8 text-center text-xs text-slate-500">
+              조건에 해당하는 직원이 없습니다. 필터를 초기화하거나 [+ 직원 추가]를 눌러주세요.
+            </td>
+          </tr>
+        `;
+        updateFooterAndKPIs(allCalculated, filtered);
+        return;
+      }
+
+      tbody.innerHTML = filtered.map((emp, idx) => {
+        const isUnderMinWage = emp.nextHourlyWage < minHourlyWage;
+        const isPromoted = Boolean(emp.isPromoted);
+        const checked = selectedIds.has(emp.id) ? 'checked' : '';
+        const disabledAttr = locked ? 'disabled' : '';
+        const rowClass = isPromoted
+          ? (isUnderMinWage ? 'row-promoted-warn' : 'row-promoted')
+          : (isUnderMinWage ? 'row-minwage-warn' : 'hover:bg-slate-50/80');
+        const rankInputClass = isPromoted
+          ? 'cell-input text-center bg-amber-100/90 border-amber-400 font-bold text-amber-950'
+          : 'cell-input text-center';
+        const promoBtnClass = isPromoted
+          ? 'inline-flex items-center justify-center px-1 py-0.5 rounded text-[10px] font-semibold bg-amber-400/90 text-amber-950 border border-amber-500 hover:bg-amber-400 whitespace-nowrap'
+          : 'inline-flex items-center justify-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-white/80 text-slate-600 border border-slate-300 hover:border-amber-400 hover:text-amber-800 hover:bg-amber-50 whitespace-nowrap';
+
+        return `
+          <tr class="${rowClass}">
+            <td class="text-center">
+              <input type="checkbox" ${checked} ${disabledAttr} onchange="toggleSelectRow(${emp.id}, this.checked)" />
+            </td>
+            <td class="text-center font-num text-slate-500">${emp.no}</td>
+            <td>
+              <select class="cell-select" ${disabledAttr} onchange="updateEmpField(${emp.id}, 'jobType', this.value)">
+                <option value="사무직" ${emp.jobType === '사무직' ? 'selected' : ''}>사무직</option>
+                <option value="생산직" ${emp.jobType === '생산직' ? 'selected' : ''}>생산직</option>
+              </select>
+            </td>
+            <td>
+              <input type="text" class="cell-input" value="${emp.dept}" ${disabledAttr} onchange="updateEmpField(${emp.id}, 'dept', this.value)" />
+            </td>
+            <td>
+              <input type="text" class="cell-input font-semibold text-slate-900" value="${emp.name}" ${disabledAttr} onchange="updateEmpField(${emp.id}, 'name', this.value)" />
+            </td>
+            <td>
+              <input type="text" list="rankOptions" class="${rankInputClass}" value="${emp.rank}" ${disabledAttr} title="${isPromoted ? '승진 후 새 직급을 선택하거나 직접 입력하세요' : '직급 입력 또는 선택'}" onchange="updateEmpField(${emp.id}, 'rank', this.value)" />
+            </td>
+            <td class="text-center" style="padding: 2px;">
+              <button type="button" ${disabledAttr} onclick="toggleEmployeePromotion(${emp.id})" title="${isPromoted ? `${targetYear}-01-01 승진 지정됨 (클릭 시 해제 및 기존 승진일 복구)` : `${targetYear}-01-01 승진 대상자로 지정`}" class="${promoBtnClass}">
+                ${isPromoted ? '1/1승진' : '승진'}
+              </button>
+            </td>
+            <td>
+              <input type="text" maxlength="10" placeholder="YYYY-MM-DD" class="cell-input text-center font-num text-slate-800" value="${emp.hireDate || ''}" ${disabledAttr} onchange="this.value=normalizeDateString(this.value);updateEmpField(${emp.id}, 'hireDate', this.value)" />
+            </td>
+            <td>
+              <input type="text" maxlength="10" placeholder="YYYY-MM-DD" class="cell-input text-center font-num ${isPromoted ? 'font-bold text-amber-950' : 'text-slate-800'}" value="${emp.promoDate || ''}" ${disabledAttr} onchange="this.value=normalizeDateString(this.value);updateEmpField(${emp.id}, 'promoDate', this.value)" />
+            </td>
+            <td>
+              <input type="number" class="cell-input text-right font-num" value="${emp.overtimeHours}" ${disabledAttr} onchange="updateEmpNumericField(${emp.id}, 'overtimeHours', this.value)" />
+            </td>
+            <td>
+              <input type="text" class="cell-input text-right font-num" value="${formatNumber(emp.baseSalary)}" ${disabledAttr} onchange="updateEmpNumericField(${emp.id}, 'baseSalary', this.value)" />
+            </td>
+            <td class="text-right font-num text-slate-600">${formatNumber(emp.currentHourlyWage)}</td>
+            <td class="text-right font-num text-slate-600">${formatNumber(emp.currentOvertimePay)}</td>
+            <td class="text-right font-num font-medium text-slate-800">${formatNumber(emp.currentMonthlyPay)}</td>
+            <td class="text-right font-num text-slate-700">${formatNumber(emp.currentAnnualPay)}</td>
+            <td class="${isPromoted ? '' : 'bg-blue-50/30'}">
+              <select class="cell-select font-bold text-center" ${disabledAttr} onchange="updateEmpField(${emp.id}, 'grade', this.value)">
+                ${['S', 'A', 'B', 'C', 'D'].map(g => `<option value="${g}" ${emp.grade === g ? 'selected' : ''}>${g}</option>`).join('')}
+              </select>
+            </td>
+            <td class="text-right font-num font-semibold ${emp.isManual ? 'text-amber-700' : 'text-blue-700'}">
+              ${emp.appliedRate.toFixed(2)}%${emp.isManual ? ' <span class="text-[10px] font-normal text-amber-700">·수동</span>' : ''}
+            </td>
+            <td class="text-right font-bold font-num text-slate-900 ${isPromoted ? '' : 'bg-blue-50/30'}">${formatNumber(emp.step1Salary)}</td>
+            <td class="${isPromoted ? '' : 'bg-blue-50/70'}">
+              <input
+                type="text"
+                data-confirmed-idx="${idx}"
+                class="confirmed-input font-num"
+                value="${formatNumber(emp.confirmedSalary)}"
+                ${disabledAttr}
+                onfocus="this.select()"
+                oninput="formatConfirmedInputLive(this)"
+                onchange="handleConfirmedSalaryChange(${emp.id}, this.value)"
+                onkeydown="handleConfirmedKeydown(event, ${idx}, ${emp.id})"
+              />
+            </td>
+            <td class="text-right font-num font-medium ${emp.baseRaiseAmount >= 0 ? 'text-blue-700' : 'text-red-600'}">
+              ${emp.baseRaiseAmount >= 0 ? '+' : ''}${formatNumber(emp.baseRaiseAmount)}
+            </td>
+            <td class="text-right font-num font-semibold ${isUnderMinWage ? 'text-red-700' : 'text-slate-800'}">
+              ${formatNumber(emp.nextHourlyWage)}${isUnderMinWage ? ' <span class="text-[10px] text-red-600 font-bold">!미달</span>' : ''}
+            </td>
+            <td class="text-right font-num text-slate-600">${formatNumber(emp.nextOvertimePay)}</td>
+            <td class="text-right font-num font-semibold text-emerald-900">${formatNumber(emp.nextMonthlyPay)}</td>
+            <td class="text-right font-num font-semibold text-emerald-950">${formatNumber(emp.nextAnnualPay)}</td>
+            <td class="text-right font-num font-bold text-indigo-700">+${formatNumber(emp.annualRaiseAmount)}</td>
+            <td class="text-right font-num font-semibold text-indigo-700">${emp.totalRaiseRate.toFixed(2)}%</td>
+          </tr>
+        `;
+      }).join('');
+
+      updateFooterAndKPIs(allCalculated, filtered);
+    }
+
+    function updateFooterAndKPIs(allCalculated, filtered) {
+      const yData = getCurrentYearData();
+      const targetList = filtered;
+
+      const count = targetList.length;
+      const sumBaseSalary = targetList.reduce((acc, e) => acc + e.baseSalary, 0);
+      const sumQual = targetList.reduce((acc, e) => acc + e.qualAllowance, 0);
+      const sumOther = targetList.reduce((acc, e) => acc + e.otherAllowance, 0);
+      const avgCurHourly = count > 0 ? Math.floor(targetList.reduce((acc, e) => acc + e.currentHourlyWage, 0) / count) : 0;
+      const sumCurOvertime = targetList.reduce((acc, e) => acc + e.currentOvertimePay, 0);
+      const sumCurMonthly = targetList.reduce((acc, e) => acc + e.currentMonthlyPay, 0);
+      const sumCurAnnual = targetList.reduce((acc, e) => acc + e.currentAnnualPay, 0);
+
+      const sumStep1 = targetList.reduce((acc, e) => acc + e.step1Salary, 0);
+      const sumConfirmed = targetList.reduce((acc, e) => acc + e.confirmedSalary, 0);
+      const sumBaseRaise = targetList.reduce((acc, e) => acc + e.baseRaiseAmount, 0);
+      const avgBaseRate = sumBaseSalary > 0 ? ((sumConfirmed - sumBaseSalary) / sumBaseSalary) * 100 : 0;
+
+      const avgNextHourly = count > 0 ? Math.floor(targetList.reduce((acc, e) => acc + e.nextHourlyWage, 0) / count) : 0;
+      const sumNextOvertime = targetList.reduce((acc, e) => acc + e.nextOvertimePay, 0);
+      const sumNextMonthly = targetList.reduce((acc, e) => acc + e.nextMonthlyPay, 0);
+      const sumNextAnnual = targetList.reduce((acc, e) => acc + e.nextAnnualPay, 0);
+      const sumAnnualRaise = targetList.reduce((acc, e) => acc + e.annualRaiseAmount, 0);
+      const avgTotalRate = sumCurAnnual > 0 ? ((sumNextAnnual - sumCurAnnual) / sumCurAnnual) * 100 : 0;
+
+      // 테이블 하단 합계 행
+      const tfoot = document.getElementById('wageTableFoot');
+      tfoot.innerHTML = `
+        <tr>
+          <td colspan="10" class="text-center bg-slate-200/80">합계 / 평균 (${count}명)</td>
+          <td class="text-right font-num">${formatNumber(sumBaseSalary)}</td>
+          <td class="text-right font-num text-slate-600">${formatNumber(avgCurHourly)}</td>
+          <td class="text-right font-num">${formatNumber(sumCurOvertime)}</td>
+          <td class="text-right font-num">${formatNumber(sumCurMonthly)}</td>
+          <td class="text-right font-num">${formatNumber(sumCurAnnual)}</td>
+          <td></td>
+          <td class="text-right font-num text-blue-800">${avgBaseRate.toFixed(2)}%</td>
+          <td class="text-right font-bold font-num text-slate-900">${formatNumber(sumStep1)}</td>
+          <td class="text-right font-num text-blue-950 bg-blue-100/60">${formatNumber(sumConfirmed)}</td>
+          <td class="text-right font-num text-blue-800">+${formatNumber(sumBaseRaise)}</td>
+          <td class="text-right font-num">${formatNumber(avgNextHourly)}</td>
+          <td class="text-right font-num">${formatNumber(sumNextOvertime)}</td>
+          <td class="text-right font-num text-emerald-900">${formatNumber(sumNextMonthly)}</td>
+          <td class="text-right font-num text-emerald-950">${formatNumber(sumNextAnnual)}</td>
+          <td class="text-right font-num text-indigo-800">+${formatNumber(sumAnnualRaise)}</td>
+          <td class="text-right font-num text-indigo-800">${avgTotalRate.toFixed(2)}%</td>
+        </tr>
+      `;
+
+      // 상단 요약 카드 업데이트
+      const underMinCount = allCalculated.filter(e => e.nextHourlyWage < yData.minHourlyWage).length;
+      const warnEl = document.getElementById('kpiMinWageWarnCount');
+      if (underMinCount > 0) {
+        warnEl.textContent = `최저시급 미달 ${underMinCount}명`;
+        warnEl.classList.remove('hidden');
+      } else {
+        warnEl.classList.add('hidden');
+      }
+
+      document.getElementById('kpiTotalCount').textContent = count;
+      document.getElementById('kpiFilterSub').textContent = count !== allCalculated.length ? `(전체 ${allCalculated.length}명 중)` : '';
+      document.getElementById('kpiBaseAnnual').textContent = formatNumber(sumCurAnnual);
+      document.getElementById('kpiNextAnnual').textContent = formatNumber(sumNextAnnual);
+      document.getElementById('kpiDiffAnnual').textContent = (sumAnnualRaise >= 0 ? '+' : '') + formatNumber(sumAnnualRaise);
+      document.getElementById('kpiDiffMonthly').textContent = `월 +${formatNumber(sumNextMonthly - sumCurMonthly)}원`;
+      document.getElementById('kpiAvgBaseRate').textContent = avgBaseRate.toFixed(2);
+      document.getElementById('kpiAvgBaseDiff').textContent = `1인당 월 +${formatNumber(count > 0 ? Math.floor(sumBaseRaise / count) : 0)}원`;
+      document.getElementById('kpiAvgTotalRate').textContent = avgTotalRate.toFixed(2);
+    }
+
+    // --- 5. 인터랙션 및 연속 키보드 입력 UX ---
+    function formatConfirmedInputLive(inputEl) {
+      const raw = inputEl.value.replace(/[^0-9]/g, '');
+      if (!raw) {
+        inputEl.value = '';
+        return;
+      }
+      inputEl.value = Number(raw).toLocaleString('ko-KR');
+    }
+
+    function handleConfirmedSalaryChange(empId, rawVal) {
+      const yData = getCurrentYearData();
+      if (yData.locked) return;
+      const numeric = Math.floor(Number(String(rawVal).replace(/[^0-9]/g, '')) || 0);
+      const emp = yData.employees.find(e => e.id === empId);
+      if (emp) {
+        emp.confirmedSalary = numeric;
+        emp.isManual = numeric !== emp.step1Salary;
+        saveStateToStorage();
+        renderTable();
+      }
+    }
+
+    function handleConfirmedKeydown(event, rowIndex, empId) {
+      if (event.key === 'Enter' || event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        const inputEl = event.target;
+        const yData = getCurrentYearData();
+        if (!yData.locked) {
+          const numeric = Math.floor(Number(String(inputEl.value).replace(/[^0-9]/g, '')) || 0);
+          const emp = yData.employees.find(e => e.id === empId);
+          if (emp) {
+            emp.confirmedSalary = numeric;
+            emp.isManual = numeric !== emp.step1Salary;
+            saveStateToStorage();
+          }
+        }
+        const nextIdx = event.key === 'ArrowUp' ? rowIndex - 1 : rowIndex + 1;
+        renderTable();
+        setTimeout(() => {
+          const targetInput = document.querySelector(`input[data-confirmed-idx="${nextIdx}"]`);
+          if (targetInput) {
+            targetInput.focus();
+            targetInput.select();
+          }
+        }, 10);
+      }
+    }
+
+    function updateEmpField(empId, field, value) {
+      const yData = getCurrentYearData();
+      if (yData.locked) return;
+      const emp = yData.employees.find(e => e.id === empId);
+      if (emp) {
+        emp[field] = value;
+        saveStateToStorage();
+        syncYearUI();
+      }
+    }
+
+    function updateEmpNumericField(empId, field, rawVal) {
+      const yData = getCurrentYearData();
+      if (yData.locked) return;
+      const numeric = Math.floor(Number(String(rawVal).replace(/[^0-9.-]/g, '')) || 0);
+      const emp = yData.employees.find(e => e.id === empId);
+      if (emp) {
+        emp[field] = numeric;
+        if (field === 'baseSalary') {
+          const raiseAmt = Math.floor(numeric * ((emp.rate || 0) / 100));
+          emp.step1Salary = numeric + raiseAmt;
+          if (!emp.isManual) {
+            emp.confirmedSalary = emp.step1Salary;
+          }
+        }
+        saveStateToStorage();
+        renderTable();
+      }
+    }
+
+    // --- 6. Step 1 & Step 2 일괄 처리 ---
+    function applyStep1BulkRate() {
+      const yData = getCurrentYearData();
+      if (yData.locked) return showToast('확정된 연도는 수정할 수 없습니다. [확정 해제] 후 진행하세요.', 'error');
+      const rate = Number(document.getElementById('bulkRateInput').value) || 0;
+      yData.bulkRate = rate;
+
+      const filteredIds = new Set(getFilteredEmployees().map(e => e.id));
+      yData.employees.forEach(emp => {
+        if (filteredIds.has(emp.id)) {
+          emp.rate = rate;
+          const raiseAmt = Math.floor(emp.baseSalary * (rate / 100));
+          emp.step1Salary = emp.baseSalary + raiseAmt;
+          emp.confirmedSalary = emp.step1Salary;
+          emp.isManual = false;
+        }
+      });
+      saveStateToStorage();
+      renderTable();
+      showToast(`Step 1: 대상 인원(${filteredIds.size}명)에게 일괄 인상률 ${rate}%를 적용하여 1차 산정 기본급을 계산했습니다.`, 'success');
+    }
+
+    function applyStep1GradeRates() {
+      const yData = getCurrentYearData();
+      if (yData.locked) return showToast('확정된 연도는 수정할 수 없습니다. [확정 해제] 후 진행하세요.', 'error');
+      const rates = {
+        S: Number(document.getElementById('rateS').value) || 0,
+        A: Number(document.getElementById('rateA').value) || 0,
+        B: Number(document.getElementById('rateB').value) || 0,
+        C: Number(document.getElementById('rateC').value) || 0,
+        D: Number(document.getElementById('rateD').value) || 0
+      };
+      yData.gradeRates = rates;
+
+      const filteredIds = new Set(getFilteredEmployees().map(e => e.id));
+      yData.employees.forEach(emp => {
+        if (filteredIds.has(emp.id)) {
+          const r = rates[emp.grade] !== undefined ? rates[emp.grade] : rates.B;
+          emp.rate = r;
+          const raiseAmt = Math.floor(emp.baseSalary * (r / 100));
+          emp.step1Salary = emp.baseSalary + raiseAmt;
+          emp.confirmedSalary = emp.step1Salary;
+          emp.isManual = false;
+        }
+      });
+      saveStateToStorage();
+      renderTable();
+      showToast(`Step 1: 평가등급별 차등 인상률(S:${rates.S}%, A:${rates.A}%, B:${rates.B}%, C:${rates.C}%, D:${rates.D}%)을 적용했습니다.`, 'success');
+    }
+
+    function handlePromotedRateInput(val) {
+      const yData = getCurrentYearData();
+      yData.promotedBulkRate = Number(val) || 0;
+      saveStateToStorage();
+    }
+
+    function applyStep1PromotedRate() {
+      const yData = getCurrentYearData();
+      if (yData.locked) return showToast('확정된 연도는 수정할 수 없습니다. [확정 해제] 후 진행하세요.', 'error');
+      const rate = Number(document.getElementById('promotedBulkRateInput').value) || 0;
+      yData.promotedBulkRate = rate;
+
+      const allPromotedCount = yData.employees.filter(e => Boolean(e.isPromoted)).length;
+      const promotedTargets = getFilteredEmployees().filter(e => Boolean(e.isPromoted));
+      if (promotedTargets.length === 0) {
+        return showToast(
+          allPromotedCount === 0
+            ? '지정된 승진 대상자가 없습니다. 먼저 테이블에서 승진자를 지정해주세요.'
+            : '현재 필터 조건에 해당하는 승진 대상자가 없습니다.',
+          'error'
+        );
+      }
+
+      const targetIds = new Set(promotedTargets.map(e => e.id));
+      yData.employees.forEach(emp => {
+        if (targetIds.has(emp.id)) {
+          emp.rate = rate;
+          const raiseAmt = Math.floor(emp.baseSalary * (rate / 100));
+          emp.step1Salary = emp.baseSalary + raiseAmt;
+          emp.confirmedSalary = emp.step1Salary;
+          emp.isManual = false;
+        }
+      });
+      saveStateToStorage();
+      renderTable();
+      showToast(`Step 1: 승진 대상자(${targetIds.size}명)에게 별도 일괄 인상률 ${rate.toFixed(1)}%를 적용했습니다.`, 'success');
+    }
+
+    function toggleEmployeePromotion(empId) {
+      const yData = getCurrentYearData();
+      if (yData.locked) return showToast('확정된 연도는 수정할 수 없습니다. [확정 해제] 후 진행하세요.', 'error');
+      const emp = yData.employees.find(e => e.id === empId);
+      if (!emp) return;
+
+      const promoJan1 = `${yData.year}-01-01`;
+      if (!emp.isPromoted) {
+        emp.prevPromoDate = emp.promoDate || '';
+        emp.promoDate = promoJan1;
+        emp.isPromoted = true;
+        saveStateToStorage();
+        renderTable();
+        showToast(`${emp.name} 님을 ${promoJan1} 승진 대상자로 지정했습니다. 직급을 변경해 새 직급을 반영하세요.`, 'success');
+      } else {
+        emp.promoDate = emp.prevPromoDate !== undefined ? emp.prevPromoDate : (emp.promoDate || '');
+        delete emp.prevPromoDate;
+        emp.isPromoted = false;
+        saveStateToStorage();
+        renderTable();
+        showToast(`${emp.name} 님의 승진 지정을 해제하고 이전 승진일로 복구했습니다.`, 'info');
+      }
+    }
+
+    function bulkTogglePromotion() {
+      const yData = getCurrentYearData();
+      if (yData.locked) return showToast('확정된 연도는 수정할 수 없습니다. [확정 해제] 후 진행하세요.', 'error');
+      if (selectedIds.size === 0) return showToast('승진 지정/해제할 직원을 먼저 체크박스로 선택해주세요.', 'error');
+
+      const selectedEmps = yData.employees.filter(e => selectedIds.has(e.id));
+      if (selectedEmps.length === 0) return;
+
+      const promoJan1 = `${yData.year}-01-01`;
+      const allAlreadyPromoted = selectedEmps.every(e => Boolean(e.isPromoted));
+
+      selectedEmps.forEach(emp => {
+        if (allAlreadyPromoted) {
+          emp.promoDate = emp.prevPromoDate !== undefined ? emp.prevPromoDate : (emp.promoDate || '');
+          delete emp.prevPromoDate;
+          emp.isPromoted = false;
+        } else if (!emp.isPromoted) {
+          emp.prevPromoDate = emp.promoDate || '';
+          emp.promoDate = promoJan1;
+          emp.isPromoted = true;
+        }
+      });
+
+      saveStateToStorage();
+      renderTable();
+      showToast(
+        allAlreadyPromoted
+          ? `선택한 ${selectedEmps.length}명의 승진 지정을 해제하고 기존 승진일로 복구했습니다.`
+          : `선택한 ${selectedEmps.length}명을 ${promoJan1} 승진 대상자로 일괄 지정했습니다.`,
+        allAlreadyPromoted ? 'info' : 'success'
+      );
+    }
+
+    function applyStep2UnitAdjust(unit, mode) {
+      const yData = getCurrentYearData();
+      if (yData.locked) return showToast('확정된 연도는 수정할 수 없습니다. [확정 해제] 후 진행하세요.', 'error');
+      const filteredIds = new Set(getFilteredEmployees().map(e => e.id));
+
+      yData.employees.forEach(emp => {
+        if (filteredIds.has(emp.id)) {
+          const source = emp.step1Salary || emp.confirmedSalary;
+          const adjusted = mode === 'round'
+            ? Math.round(source / unit) * unit
+            : Math.floor(source / unit) * unit;
+          emp.confirmedSalary = adjusted;
+          emp.isManual = false;
+        }
+      });
+      saveStateToStorage();
+      renderTable();
+      const unitLabel = unit === 1000 ? '천원' : '만원';
+      const modeLabel = mode === 'round' ? '반올림' : '절사';
+      showToast(`Step 2: 1차 산정 기본급을 [${unitLabel} 단위 ${modeLabel}]하여 확정 기본급 및 역산 인상률을 갱신했습니다.`, 'success');
+    }
+
+    // --- 7. 연도 전환, 임금 확정 및 차년도 자동 이월(Rollover) ---
+    function handleYearChange(yearVal) {
+      appState.currentYear = Number(yearVal);
+      selectedIds.clear();
+      saveStateToStorage();
+      syncYearUI();
+    }
+
+    function addNewYearPrompt() {
+      const existingYears = Object.keys(appState.years).map(Number);
+      const maxYear = Math.max(...existingYears);
+      const nextYear = maxYear + 1;
+      createRolloverYearDataset(maxYear, nextYear);
+      appState.currentYear = nextYear;
+      saveStateToStorage();
+      syncYearUI();
+      showToast(`${nextYear}년 시뮬레이션 데이터셋이 생성되었습니다.`, 'success');
+    }
+
+    function createRolloverYearDataset(fromYear, toYear) {
+      const sourceData = appState.years[fromYear];
+      const rolledEmployees = sourceData.employees.map((emp, i) => {
+        const calc = calculateEmployeeRow(emp);
+        const newBase = calc.confirmedSalary;
+        const copy = { ...emp };
+        delete copy.prevPromoDate;
+        return {
+          ...copy,
+          no: i + 1,
+          isPromoted: false,
+          serviceYears: (Number(emp.serviceYears) || 0) + 1,
+          grade: 'B',
+          baseSalary: newBase,
+          rate: 0,
+          step1Salary: newBase,
+          confirmedSalary: newBase,
+          isManual: false
+        };
+      });
+
+      appState.years[toYear] = {
+        year: toYear,
+        locked: false,
+        minHourlyWage: sourceData.minHourlyWage,
+        bulkRate: 3.0,
+        promotedBulkRate: 5.0,
+        gradeRates: { S: 5.0, A: 4.0, B: 3.0, C: 2.0, D: 0.0 },
+        employees: rolledEmployees
+      };
+    }
+
+    async function confirmAndRolloverYear() {
+      const currentYear = Number(appState.currentYear);
+      const nextYear = currentYear + 1;
+      const yData = getCurrentYearData();
+
+      if (yData.locked && appState.years[nextYear]) {
+        appState.currentYear = nextYear;
+        saveStateToStorage();
+        syncYearUI();
+        return;
+      }
+
+      yData.locked = true;
+      createRolloverYearDataset(currentYear, nextYear);
+
+      const gasUrl = localStorage.getItem(GAS_URL_KEY);
+      if (gasUrl) {
+        await postToGoogleSheets('confirmAndRollover', yData, true);
+      }
+
+      appState.currentYear = nextYear;
+      saveStateToStorage();
+      syncYearUI();
+      showToast(`${currentYear}년 임금이 확정(LOCKED)되고, 확정 기본급이 ${nextYear}년 현행(기초) 기본급으로 자동 이월되었습니다.`, 'success');
+    }
+
+    async function unlockCurrentYear() {
+      const yData = getCurrentYearData();
+      yData.locked = false;
+      saveStateToStorage();
+      syncYearUI();
+      const gasUrl = localStorage.getItem(GAS_URL_KEY);
+      if (gasUrl) {
+        await postToGoogleSheets('unlockYear', yData, false);
+      }
+      showToast(`${appState.currentYear}년 임금 확정이 해제되어 재수정이 가능합니다.`, 'info');
+    }
+
+    function handleMinWageInput(val) {
+      const numeric = Math.floor(Number(String(val).replace(/[^0-9]/g, '')) || 0);
+      const yData = getCurrentYearData();
+      yData.minHourlyWage = numeric;
+      document.getElementById('minWageMonthlyText').textContent = `(월 209h 환산: ${formatNumber(numeric * 209)}원)`;
+      saveStateToStorage();
+      renderTable();
+    }
+
+    // --- 8. 직원 추가 / 삭제 / 샘플 초기화 ---
+    function addEmployeeRow() {
+      const yData = getCurrentYearData();
+      if (yData.locked) return showToast('확정된 연도는 수정할 수 없습니다.', 'error');
+      const nextNo = yData.employees.length + 1;
+      const newId = Date.now();
+      const base = 2400000;
+      const today = getTodayDateString();
+      yData.employees.push({
+        id: newId,
+        no: nextNo,
+        jobType: '생산직',
+        dept: '생산1팀',
+        name: `신규직원${nextNo}`,
+        rank: '사원',
+        hireDate: today,
+        promoDate: today,
+        serviceYears: 1,
+        grade: 'B',
+        overtimeHours: 50,
+        baseSalary: base,
+        qualAllowance: 0,
+        otherAllowance: 0,
+        rate: 0,
+        step1Salary: base,
+        confirmedSalary: base,
+        isManual: false
+      });
+      saveStateToStorage();
+      syncYearUI();
+    }
+
+    function toggleSelectAll(checked) {
+      const filtered = getFilteredEmployees();
+      filtered.forEach(e => {
+        if (checked) selectedIds.add(e.id);
+        else selectedIds.delete(e.id);
+      });
+      renderTable();
+    }
+
+    function toggleSelectRow(id, checked) {
+      if (checked) selectedIds.add(id);
+      else selectedIds.delete(id);
+    }
+
+    function deleteSelectedEmployees() {
+      const yData = getCurrentYearData();
+      if (yData.locked) return showToast('확정된 연도는 수정할 수 없습니다.', 'error');
+      if (selectedIds.size === 0) return showToast('삭제할 직원을 먼저 체크박스로 선택해주세요.', 'error');
+      yData.employees = yData.employees.filter(e => !selectedIds.has(e.id)).map((e, idx) => ({ ...e, no: idx + 1 }));
+      selectedIds.clear();
+      document.getElementById('checkAll').checked = false;
+      saveStateToStorage();
+      syncYearUI();
+      showToast('선택한 직원이 삭제되었습니다.', 'info');
+    }
+
+    function resetToSample() {
+      appState = {
+        currentYear: 2027,
+        years: {
+          2027: {
+            year: 2027,
+            locked: false,
+            minHourlyWage: 10700,
+            bulkRate: 3.0,
+            promotedBulkRate: 5.0,
+            gradeRates: { S: 5.0, A: 4.0, B: 3.0, C: 2.0, D: 0.0 },
+            employees: getInitialSampleEmployees()
+          }
+        }
+      };
+      selectedIds.clear();
+      saveStateToStorage();
+      syncYearUI();
+      showToast('가상 샘플 데이터 10명으로 초기화되었습니다.', 'info');
+    }
+
+    // --- 9. 엑셀(SheetJS) 호환 입출력 ---
+    function triggerExcelUpload() {
+      document.getElementById('excelFileInput').value = '';
+      document.getElementById('excelFileInput').click();
+    }
+
+    function parseNum(v) {
+      if (typeof v === 'number') return Math.floor(v);
+      if (!v) return 0;
+      const cleaned = String(v).replace(/[^0-9.-]/g, '');
+      return Math.floor(Number(cleaned) || 0);
+    }
+
+    function handleExcelUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          const sheetName = workbook.SheetNames[0];
+          const sheet = workbook.Sheets[sheetName];
+          const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+
+          if (rows.length < 4) {
+            return showToast('엑셀 시트에 유효한 데이터 행(3행 헤더, 4행 이후 데이터)이 부족합니다.', 'error');
+          }
+
+          // 3행(index 2) 헤더 확인
+          const headerRow = (rows[2] || []).map(h => String(h || '').replace(/\s+/g, ''));
+
+          // 최저임금 기준 행 추출 (D열 또는 행 내 '최저임금' 포함 행 및 바로 아래 행 시급 추출)
+          let extractedMinWage = null;
+          for (let r = 3; r < rows.length; r++) {
+            const row = rows[r] || [];
+            const colD = String(row[3] || '');
+            const rowText = row.map(c => String(c || '')).join(' ');
+            if (colD.includes('최저임금') || rowText.includes('최저임금')) {
+              const nextRow = rows[r + 1] || [];
+              const candidateD = parseNum(nextRow[3]);
+              if (candidateD >= 5000 && candidateD <= 50000) {
+                extractedMinWage = candidateD;
+              } else {
+                for (const cell of [...nextRow, ...row]) {
+                  const val = parseNum(cell);
+                  if (val >= 8000 && val <= 35000) {
+                    extractedMinWage = val;
+                    break;
+                  }
+                }
+              }
+              break;
+            }
+          }
+
+          // 헤더 키워드 매핑 또는 표준 A~Y 컬럼 인덱스 매핑
+          const findCol = (keywords, fallbackIdx) => {
+            const idx = headerRow.findIndex(h => keywords.some(k => h.includes(k)));
+            return idx !== -1 ? idx : fallbackIdx;
+          };
+
+          const colNo = findCol(['NO', '번호', '연번'], 0);
+          const colJob = findCol(['직종', '구분'], 1);
+          const colDept = findCol(['부서', '팀명', '소속'], 2);
+          const colName = findCol(['성명', '이름'], 3);
+          const colRank = findCol(['직급', '직위'], 4);
+          const colHire = findCol(['최초입사일', '입사일', '입사'], 5);
+          const colPromo = headerRow.findIndex(h => h.includes('승진'));
+          const colYears = headerRow.findIndex(h => h.includes('근속'));
+          const colGrade = findCol(['등급', '평가'], 7);
+          const colOtHours = findCol(['연장시간', '연장(h)'], 8);
+
+          // 기본급/통상시급/연장수당 위치 탐색
+          const baseSalaryCols = [];
+          const hourlyCols = [];
+          const overtimeCols = [];
+          headerRow.forEach((h, i) => {
+            if (h.includes('기본급')) baseSalaryCols.push(i);
+            if (h.includes('시급')) hourlyCols.push(i);
+            if (h.includes('연장수당') || h === '차기연장') overtimeCols.push(i);
+          });
+
+          const colBaseSalary = baseSalaryCols.length > 0 ? baseSalaryCols[0] : 9;
+          const colQual = findCol(['자격수당', '자격'], 10);
+          const colOther = findCol(['기타수당', '기타', '직책'], 11);
+          const colCurHourly = hourlyCols.length > 0 ? hourlyCols[0] : 12;
+          const colCurOtPay = overtimeCols.length > 0 ? overtimeCols[0] : 13;
+          const colConfirmedSalary = baseSalaryCols.length >= 3 ? baseSalaryCols[2] : (baseSalaryCols.length === 2 ? baseSalaryCols[1] : 18);
+
+          const importedEmployees = [];
+          for (let r = 3; r < rows.length; r++) {
+            const row = rows[r] || [];
+            const rawNo = row[colNo];
+            const noVal = Number(String(rawNo).trim());
+            if (!rawNo || isNaN(noVal) || noVal <= 0 || !Number.isInteger(noVal)) {
+              continue;
+            }
+            const nameVal = String(row[colName] || '').trim();
+            if (!nameVal || nameVal.includes('합계') || nameVal.includes('최저임금')) {
+              continue;
+            }
+
+            const baseSalary = parseNum(row[colBaseSalary]);
+            const qualAllowance = parseNum(row[colQual]);
+            const otherAllowance = parseNum(row[colOther]);
+            const curHourly = parseNum(row[colCurHourly]) || Math.floor((baseSalary + qualAllowance) / 209);
+            const curOtPay = parseNum(row[colCurOtPay]);
+
+            // 연장시간 자동 추출: Math.round(연장수당 / (통상시급 * 1.5))
+            let overtimeHours = 0;
+            if (curHourly > 0 && curOtPay > 0) {
+              overtimeHours = Math.round(curOtPay / (curHourly * 1.5));
+            } else if (row[colOtHours] !== undefined && row[colOtHours] !== '') {
+              overtimeHours = parseNum(row[colOtHours]);
+            }
+
+            const confirmedSalary = parseNum(row[colConfirmedSalary]) || baseSalary;
+            const rate = baseSalary > 0 ? Number((((confirmedSalary - baseSalary) / baseSalary) * 100).toFixed(2)) : 0;
+
+            const parsedPromoDate = colPromo !== -1 ? normalizeDateString(row[colPromo]) : '';
+            const currentTargetYear = Number(getCurrentYearData().year);
+            importedEmployees.push({
+              id: Date.now() + r,
+              no: importedEmployees.length + 1,
+              jobType: String(row[colJob] || '생산직').trim(),
+              dept: String(row[colDept] || '생산1팀').trim(),
+              name: nameVal,
+              rank: String(row[colRank] || '사원').trim(),
+              hireDate: normalizeDateString(row[colHire]),
+              promoDate: parsedPromoDate,
+              isPromoted: Boolean(parsedPromoDate && parsedPromoDate === `${currentTargetYear}-01-01`),
+              serviceYears: colYears !== -1 ? Number(row[colYears]) || 1 : 1,
+              grade: ['S', 'A', 'B', 'C', 'D'].includes(String(row[colGrade]).trim().toUpperCase()) ? String(row[colGrade]).trim().toUpperCase() : 'B',
+              overtimeHours,
+              baseSalary,
+              qualAllowance,
+              otherAllowance,
+              rate,
+              step1Salary: confirmedSalary,
+              confirmedSalary,
+              isManual: false
+            });
+          }
+
+          if (importedEmployees.length === 0) {
+            return showToast('4행부터 NO 컬럼이 숫자인 직원 데이터를 찾지 못했습니다.', 'error');
+          }
+
+          const yData = getCurrentYearData();
+          yData.employees = importedEmployees;
+          if (extractedMinWage) {
+            yData.minHourlyWage = extractedMinWage;
+          }
+          saveStateToStorage();
+          syncYearUI();
+          showToast(`엑셀 파일에서 직원 ${importedEmployees.length}명 데이터를 불러왔습니다.${extractedMinWage ? ` (최저시급: ${formatNumber(extractedMinWage)}원 자동 반영)` : ''}`, 'success');
+        } catch (err) {
+          console.error(err);
+          showToast('엑셀 파일을 읽는 중 오류가 발생했습니다.', 'error');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function exportToExcel() {
+      const yData = getCurrentYearData();
+      const targetYear = Number(appState.currentYear);
+      const baseYear = targetYear - 1;
+      const calculated = yData.employees.map(calculateEmployeeRow);
+
+      // A~Y열 (25개 컬럼) 구조
+      const row1 = [`${targetYear}년 대성스틸 임금인상 시뮬레이션 안`];
+      const row2 = [
+        '', '', '', '', '', '', '', '', '',
+        `${baseYear}년 현행 급여 내역`, '', '', '', '', '', '',
+        `${targetYear}년 기본급 인상 산정`, '', '', '',
+        `${targetYear}년 적용 급여 및 연간 소요 예산`, '', '', '', ''
+      ];
+      const row3 = [
+        'NO', '직종', '부서(팀명)', '성명', '직급', '최초입사일', '최근승진일', '평가등급', '연장시간',
+        `${baseYear}년 기본급`, '자격수당', '기타수당', `${baseYear}년 통상시급`, `${baseYear}년 연장수당`, `${baseYear}년 월급여`, `${baseYear}년 연급여`,
+        '기본급 인상률(%)', '1차 산정 기본급', `${targetYear}년 확정 기본급`, '기본급 인상액(월)',
+        `${targetYear}년 통상시급`, `${targetYear}년 연장수당`, `${targetYear}년 월급여`, `${targetYear}년 연급여`, '급여인상액(연)'
+      ];
+
+      const dataRows = calculated.map(e => [
+        e.no, e.jobType, e.dept, e.name, e.rank, e.hireDate || '', e.promoDate || '', e.grade, e.overtimeHours,
+        e.baseSalary, e.qualAllowance, e.otherAllowance, e.currentHourlyWage, e.currentOvertimePay, e.currentMonthlyPay, e.currentAnnualPay,
+        Number(e.appliedRate.toFixed(2)), e.step1Salary, e.confirmedSalary, e.baseRaiseAmount,
+        e.nextHourlyWage, e.nextOvertimePay, e.nextMonthlyPay, e.nextAnnualPay, e.annualRaiseAmount
+      ]);
+
+      const count = calculated.length;
+      const sumBase = calculated.reduce((a, e) => a + e.baseSalary, 0);
+      const sumQual = calculated.reduce((a, e) => a + e.qualAllowance, 0);
+      const sumOther = calculated.reduce((a, e) => a + e.otherAllowance, 0);
+      const avgCurHourly = count > 0 ? Math.floor(calculated.reduce((a, e) => a + e.currentHourlyWage, 0) / count) : 0;
+      const sumCurOt = calculated.reduce((a, e) => a + e.currentOvertimePay, 0);
+      const sumCurMon = calculated.reduce((a, e) => a + e.currentMonthlyPay, 0);
+      const sumCurAnn = calculated.reduce((a, e) => a + e.currentAnnualPay, 0);
+      const sumStep1 = calculated.reduce((a, e) => a + e.step1Salary, 0);
+      const sumConf = calculated.reduce((a, e) => a + e.confirmedSalary, 0);
+      const sumBaseRaise = calculated.reduce((a, e) => a + e.baseRaiseAmount, 0);
+      const avgBaseRate = sumBase > 0 ? Number((((sumConf - sumBase) / sumBase) * 100).toFixed(2)) : 0;
+      const avgNextHourly = count > 0 ? Math.floor(calculated.reduce((a, e) => a + e.nextHourlyWage, 0) / count) : 0;
+      const sumNextOt = calculated.reduce((a, e) => a + e.nextOvertimePay, 0);
+      const sumNextMon = calculated.reduce((a, e) => a + e.nextMonthlyPay, 0);
+      const sumNextAnn = calculated.reduce((a, e) => a + e.nextAnnualPay, 0);
+      const sumAnnRaise = calculated.reduce((a, e) => a + e.annualRaiseAmount, 0);
+
+      const totalRow = [
+        '합계', '', '', `총 ${count}명`, '', '', '', '', '',
+        sumBase, sumQual, sumOther, avgCurHourly, sumCurOt, sumCurMon, sumCurAnn,
+        avgBaseRate, sumStep1, sumConf, sumBaseRaise,
+        avgNextHourly, sumNextOt, sumNextMon, sumNextAnn, sumAnnRaise
+      ];
+
+      // D열(index 3)에 '최저임금' 포함 행 및 바로 아래 행에 최저시급 값 배치 (재업로드 호환)
+      const minWageHeaderRow = ['', '', '', `${targetYear}년 최저임금 기준 (시급 / 월 209h 환산)`, '', '', '', '', ''];
+      const minWageValueRow = ['', '', '', yData.minHourlyWage, yData.minHourlyWage * 209, '', '', '', ''];
+
+      const sheetData = [row1, row2, row3, ...dataRows, totalRow, [], minWageHeaderRow, minWageValueRow];
+      const ws = XLSX.utils.aoa_to_sheet(sheetData);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, `${targetYear}년_임금인상안`);
+      XLSX.writeFile(wb, `${targetYear}년_대성스틸_임금인상안.xlsx`);
+      showToast(`${targetYear}년_대성스틸_임금인상안.xlsx 파일이 다운로드되었습니다.`, 'success');
+    }
+
+    // --- 10. Google Apps Script (Code.gs API 규격 연동) ---
+    function buildGasUrl(baseUrl, params) {
+      const sep = baseUrl.includes('?') ? '&' : '?';
+      const query = Object.entries(params)
+        .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`)
+        .join('&');
+      return `${baseUrl}${sep}${query}`;
+    }
+
+    function mapDbEmployeeToLocal(raw, idx, targetYear) {
+      const baseSalary = Math.floor(Number(raw.baseSalary) || 0);
+      const qualAllowance = Math.floor(Number(raw.certAllowance ?? raw.qualAllowance) || 0);
+      const otherAllowance = Math.floor(Number(raw.otherAllowance) || 0);
+      const overtimeHours = Number(raw.overtimeHours) || 0;
+
+      const rawGrade = String(raw.grade || 'B').trim().toUpperCase();
+      const grade = ['S', 'A', 'B', 'C', 'D'].includes(rawGrade) ? rawGrade : 'B';
+
+      const rate = Number(raw.raiseRate ?? raw.rate) || 0;
+      const raiseAmount = (raw.raiseAmount !== undefined && raw.raiseAmount !== null && raw.raiseAmount !== '')
+        ? Math.floor(Number(raw.raiseAmount) || 0)
+        : Math.floor(baseSalary * (rate / 100));
+
+      const nextBaseSalary = (raw.nextBaseSalary !== undefined && raw.nextBaseSalary !== null && raw.nextBaseSalary !== '')
+        ? Math.floor(Number(raw.nextBaseSalary) || 0)
+        : ((raw.confirmedSalary !== undefined && raw.confirmedSalary !== null && raw.confirmedSalary !== '')
+            ? Math.floor(Number(raw.confirmedSalary) || 0)
+            : baseSalary + raiseAmount);
+
+      const isManual = raw.isManual === true || raw.isManual === 'true' || raw.isManual === 'Y';
+      const step1Salary = isManual ? (baseSalary + Math.floor(baseSalary * (rate / 100))) : nextBaseSalary;
+
+      const rawJob = String(raw.jobType || '생산직').trim();
+      const jobType = rawJob === '사무직' ? '사무직' : '생산직';
+
+      const hireDate = normalizeDateString(raw.hireDate);
+      const promoDate = normalizeDateString(raw.promoDate);
+      const inferredPromoted = raw.isPromoted !== undefined
+        ? Boolean(raw.isPromoted)
+        : Boolean(targetYear && promoDate === `${targetYear}-01-01`);
+
+      let serviceYears = Number(raw.serviceYears) || 0;
+      if (!serviceYears && hireDate) {
+        const y = parseInt(hireDate.slice(0, 4), 10);
+        if (!isNaN(y)) serviceYears = Math.max(1, new Date().getFullYear() - y);
+      }
+
+      return {
+        id: Date.now() + idx + 1,
+        no: Number(raw.no) || idx + 1,
+        jobType,
+        dept: String(raw.team ?? raw.dept ?? '').trim(),
+        name: String(raw.name || '').trim(),
+        rank: String(raw.position ?? raw.rank ?? '').trim(),
+        hireDate,
+        promoDate,
+        isPromoted: inferredPromoted,
+        serviceYears: serviceYears || 1,
+        grade,
+        overtimeHours,
+        baseSalary,
+        qualAllowance,
+        otherAllowance,
+        rate,
+        step1Salary,
+        confirmedSalary: nextBaseSalary,
+        isManual
+      };
+    }
+
+    function mapLocalEmployeeToDb(emp, idx) {
+      const calc = calculateEmployeeRow(emp);
+      return {
+        no: Number(emp.no) || idx + 1,
+        name: emp.name || '',
+        position: emp.rank || '',
+        team: emp.dept || '',
+        jobType: emp.jobType || '생산직',
+        hireDate: emp.hireDate || '',
+        promoDate: emp.promoDate || '',
+        baseSalary: calc.baseSalary,
+        certAllowance: calc.qualAllowance,
+        otherAllowance: calc.otherAllowance,
+        overtimeHours: calc.overtimeHours,
+        grade: emp.grade || 'B',
+        raiseRate: Number(calc.appliedRate.toFixed(2)),
+        raiseAmount: calc.baseRaiseAmount,
+        nextBaseSalary: calc.confirmedSalary,
+        isManual: Boolean(emp.isManual)
+      };
+    }
+
+    function syncGasButtons() {
+      const url = localStorage.getItem(GAS_URL_KEY) || '';
+      document.getElementById('btnDbLoad').disabled = !url;
+      document.getElementById('btnDbSave').disabled = !url;
+      document.getElementById('gasUrlInput').value = url;
+    }
+
+    function openDbModal() {
+      syncGasButtons();
+      const modal = document.getElementById('dbModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeDbModal() {
+      const modal = document.getElementById('dbModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveGasUrl() {
+      const url = document.getElementById('gasUrlInput').value.trim();
+      if (url) {
+        localStorage.setItem(GAS_URL_KEY, url);
+        showToast('Google Apps Script 웹 앱 URL이 저장되었습니다. 상단 DB 연동 버튼이 활성화되었습니다.', 'success');
+        fetchDbYearsList(true);
+      }
+      syncGasButtons();
+      closeDbModal();
+    }
+
+    function clearGasUrl() {
+      localStorage.removeItem(GAS_URL_KEY);
+      document.getElementById('gasUrlInput').value = '';
+      dbYearsMeta = {};
+      syncGasButtons();
+      closeDbModal();
+      showToast('Google Sheets DB 연동이 해제되었습니다. 로컬 저장소 모드로 동작합니다.', 'info');
+    }
+
+    async function fetchDbYearsList(silent = false) {
+      const url = localStorage.getItem(GAS_URL_KEY);
+      if (!url) return;
+      try {
+        const res = await fetch(buildGasUrl(url, { action: 'listYears' }));
+        const json = await res.json();
+        if (json && json.status === 'success' && Array.isArray(json.years)) {
+          const nextMeta = {};
+          json.years.forEach(item => {
+            const y = Number(item.year);
+            if (!isNaN(y) && y > 0) {
+              nextMeta[y] = {
+                year: y,
+                minWage: Number(item.minWage) || 10700,
+                locked: Boolean(item.locked),
+                updatedAt: item.updatedAt || '',
+                note: item.note || ''
+              };
+            }
+          });
+          dbYearsMeta = nextMeta;
+          if (isYearPickerOpen) renderYearPickerGrid();
+          if (!silent) {
+            showToast(`Google Sheets DB 연도 목록(${Object.keys(nextMeta).length}개)을 동기화했습니다.`, 'success');
+          }
+        }
+      } catch (err) {
+        console.error('listYears failed:', err);
+        if (!silent) showToast('Google Sheets DB 연도 목록 조회에 실패했습니다.', 'error');
+      }
+    }
+
+    async function loadFromGoogleSheets(yearToLoad) {
+      const url = localStorage.getItem(GAS_URL_KEY);
+      if (!url) return openDbModal();
+      const selectedYear = yearToLoad !== undefined ? Number(yearToLoad) : Number(appState.currentYear);
+      try {
+        showToast(`${selectedYear}년 데이터를 Google Sheets DB에서 불러오는 중...`, 'info');
+        const res = await fetch(buildGasUrl(url, { action: 'getYear', year: selectedYear }));
+        const json = await res.json();
+
+        if (json && json.status === 'error') {
+          return showToast(json.message || `DB에서 ${selectedYear}년 데이터를 불러오지 못했습니다.`, 'error');
+        }
+
+        if (json && json.status === 'success' && Array.isArray(json.employees) && json.employees.length > 0) {
+          const cfg = json.config || {};
+          const parsedYear = Number(cfg.year) || selectedYear;
+          const mappedEmployees = json.employees.map((emp, idx) => mapDbEmployeeToLocal(emp, idx, parsedYear));
+          const existing = appState.years[parsedYear];
+
+          appState.years[parsedYear] = {
+            year: parsedYear,
+            locked: Boolean(cfg.locked),
+            minHourlyWage: Number(cfg.minWage) || (existing ? existing.minHourlyWage : 10700),
+            note: cfg.note ? String(cfg.note) : '',
+            bulkRate: existing ? existing.bulkRate : 3.0,
+            promotedBulkRate: existing && existing.promotedBulkRate !== undefined ? existing.promotedBulkRate : 5.0,
+            gradeRates: existing ? existing.gradeRates : { S: 5.0, A: 4.0, B: 3.0, C: 2.0, D: 0.0 },
+            employees: mappedEmployees
+          };
+          appState.currentYear = parsedYear;
+          selectedIds.clear();
+          saveStateToStorage();
+          syncYearUI();
+          showToast(`Google Sheets DB에서 ${parsedYear}년 직원 ${mappedEmployees.length}명 데이터를 불러왔습니다.`, 'success');
+          fetchDbYearsList(true);
+        } else {
+          showToast(`DB에 저장된 ${selectedYear}년 직원 데이터가 없습니다.`, 'error');
+        }
+      } catch (err) {
+        console.error(err);
+        showToast('Google Sheets DB 호출에 실패했습니다. 웹 앱 URL과 배포 권한(모든 사용자)을 확인하세요.', 'error');
+      }
+    }
+
+    async function postToGoogleSheets(action = 'saveYear', datasetOverride, lockedOverride) {
+      const url = localStorage.getItem(GAS_URL_KEY);
+      if (!url) return openDbModal();
+      const yData = datasetOverride || getCurrentYearData();
+      const isLockedFlag = lockedOverride !== undefined ? lockedOverride : Boolean(yData.locked);
+      const actionLabel = action === 'confirmAndRollover'
+        ? '확정 및 차년도 이월'
+        : action === 'unlockYear'
+        ? '확정 해제'
+        : '저장';
+      try {
+        showToast(`Google Sheets DB에 ${yData.year}년 데이터 ${actionLabel} 처리 중...`, 'info');
+        const payload = {
+          action,
+          year: Number(yData.year),
+          minWage: Number(yData.minHourlyWage) || 10700,
+          locked: isLockedFlag,
+          note: yData.note || '',
+          employees: yData.employees.map((emp, idx) => mapLocalEmployeeToDb(emp, idx))
+        };
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        try {
+          const json = await res.json();
+          if (json && json.status === 'error') {
+            return showToast(json.message || `DB ${actionLabel} 처리 중 오류가 발생했습니다.`, 'error');
+          }
+        } catch (e) {}
+
+        saveStateToStorage();
+        syncYearUI();
+        if (action === 'saveYear') {
+          showToast(`Google Sheets DB에 ${yData.year}년 데이터(${yData.employees.length}명)가 저장되었습니다.`, 'success');
+        }
+        fetchDbYearsList(true);
+      } catch (err) {
+        console.error(err);
+        showToast('Google Sheets DB 저장 중 오류가 발생했습니다. 로컬 스토리지에는 정상 저장되었습니다.', 'error');
+      }
+    }
+
+    // 초기 실행
+    window.addEventListener('DOMContentLoaded', () => {
+      loadStateFromStorage();
+      syncGasButtons();
+      syncYearUI();
+      if (localStorage.getItem(GAS_URL_KEY)) {
+        fetchDbYearsList(true);
+      }
+    });
+  </script>
+</body>
+</html>
