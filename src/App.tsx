@@ -341,6 +341,7 @@ export default function App() {
   const [filterMinWageOnly, setFilterMinWageOnly] = useState<boolean>(false);
   const [filterPromotedOnly, setFilterPromotedOnly] = useState<boolean>(false);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [selectedRowId, setSelectedRowId] = useState<number | null>(null);
 
   // Editing buffer for confirmedSalary continuous typing
   const [editingCell, setEditingCell] = useState<{ id: number; value: string } | null>(null);
@@ -755,6 +756,10 @@ export default function App() {
       setEditingCell(null);
 
       const nextIndex = e.key === 'ArrowUp' ? rowIndex - 1 : rowIndex + 1;
+      const nextEmp = filteredEmployees[nextIndex];
+      if (nextEmp) {
+        setSelectedRowId(nextEmp.id);
+      }
       const nextInput = confirmedInputRefs.current[nextIndex];
       if (nextInput) {
         nextInput.focus();
@@ -2149,6 +2154,7 @@ export default function App() {
                   filteredEmployees.map((emp, rowIdx) => {
                     const isUnderMinWage = emp.nextHourlyWage < currentYearData.minHourlyWage;
                     const isPromoted = Boolean(emp.isPromoted);
+                    const isSelectedRow = selectedRowId === emp.id;
                     const isEditingThis = editingCell?.id === emp.id;
                     const displayConfirmedVal = isEditingThis
                       ? editingCell.value
@@ -2157,15 +2163,25 @@ export default function App() {
                     return (
                       <tr
                         key={emp.id}
-                        style={isPromoted ? { backgroundColor: 'rgba(254, 240, 138, 0.45)' } : undefined}
-                        className={`border-b border-slate-200 transition-colors ${
-                          isPromoted
-                            ? isUnderMinWage
-                              ? 'ring-1 ring-inset ring-red-400'
-                              : ''
+                        onClick={() => setSelectedRowId(emp.id)}
+                        onFocus={() => setSelectedRowId(emp.id)}
+                        style={
+                          isSelectedRow
+                            ? { backgroundColor: 'rgba(59, 130, 246, 0.14)' }
+                            : isPromoted
+                            ? { backgroundColor: 'rgba(254, 240, 138, 0.45)' }
+                            : undefined
+                        }
+                        className={`transition-colors ${
+                          isSelectedRow
+                            ? 'border-y border-blue-300 [&>td]:border-t-blue-300 [&>td]:border-b-blue-300'
+                            : isPromoted
+                            ? `border-b border-slate-200 ${
+                                isUnderMinWage ? 'ring-1 ring-inset ring-red-400' : ''
+                              }`
                             : isUnderMinWage
-                            ? 'bg-red-50/90 hover:bg-red-100/70'
-                            : 'hover:bg-slate-50/90'
+                            ? 'border-b border-slate-200 bg-red-50/90 hover:bg-red-100/70'
+                            : 'border-b border-slate-200 hover:bg-slate-50/90'
                         }`}
                       >
                         <td className="border border-slate-200 p-1 text-center">
@@ -2314,10 +2330,11 @@ export default function App() {
                         </td>
 
                         {/* 등급 & 인상률 & 1차산정 & 확정 기본급(Input) & 기본급 인상액 */}
-                        <td className={`border border-slate-200 p-0.5 ${isPromoted ? '' : 'bg-blue-50/30'}`}>
+                        <td className={`border border-slate-200 p-0.5 ${isSelectedRow || isPromoted ? '' : 'bg-blue-50/30'}`}>
                           <select
                             disabled={isLocked}
                             value={emp.grade}
+                            onFocus={() => setSelectedRowId(emp.id)}
                             onChange={e =>
                               handleUpdateEmpField(emp.id, 'grade', e.target.value as GradeType)
                             }
@@ -2340,10 +2357,10 @@ export default function App() {
                             </span>
                           )}
                         </td>
-                        <td className={`border border-slate-200 px-1.5 py-1 text-right text-[11.5px] font-bold font-num text-slate-900 ${isPromoted ? '' : 'bg-blue-50/30'}`}>
+                        <td className={`border border-slate-200 px-1.5 py-1 text-right text-[11.5px] font-bold font-num text-slate-900 ${isSelectedRow || isPromoted ? '' : 'bg-blue-50/30'}`}>
                           {formatNum(emp.step1Salary)}
                         </td>
-                        <td className={`border border-slate-200 p-0.5 ${isPromoted ? '' : 'bg-blue-50/80'}`}>
+                        <td className={`border border-slate-200 p-0.5 ${isSelectedRow || isPromoted ? '' : 'bg-blue-50/80'}`}>
                           <input
                             ref={el => {
                               confirmedInputRefs.current[rowIdx] = el;
@@ -2352,6 +2369,7 @@ export default function App() {
                             disabled={isLocked}
                             value={displayConfirmedVal}
                             onFocus={e => {
+                              setSelectedRowId(emp.id);
                               setEditingCell({ id: emp.id, value: formatNum(emp.confirmedSalary) });
                               e.target.select();
                             }}
