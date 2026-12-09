@@ -100,9 +100,30 @@ export interface SimulatorState {
   years: Record<number, YearDataset>;
 }
 
+// ============================================================================
+// [기본 Google Apps Script 웹 앱 URL 설정 영역]
+// 아래 상수에 배포된 Apps Script 웹 앱 URL("https://script.google.com/macros/s/.../exec")을 입력해두면,
+// 다른 PC나 자리에서 접속하더라도 별도 [DB 설정] 입력 없이 즉시 'DB 설정 · 연결됨' 상태로 시작하고
+// 비밀번호(PIN) 인증 직후 해당 연도 데이터를 자동으로 불러옵니다.
+// (우선순위: 브라우저 localStorage에 사용자가 직접 저장한 URL → 없으면 아래 DEFAULT_*_URL 자동 적용)
+// ============================================================================
+const DEFAULT_WAGE_DB_URL = ""; // 임금인상 시뮬레이터 DB 웹 앱 URL
+const DEFAULT_EVAL_DB_URL = ""; // 인사평가 시스템 DB 웹 앱 URL
+
 const STORAGE_KEY = 'DAESUNG_WAGE_SIMULATOR_V1';
 const GAS_URL_KEY = 'DAESUNG_WAGE_GAS_URL';
 const EVAL_GAS_URL_KEY = 'DAESUNG_WAGE_EVAL_GAS_URL';
+const PIN_VERIFIED_SESSION_KEY = 'DAESUNG_WAGE_PIN_VERIFIED';
+
+function getEffectiveWageDbUrl(): string {
+  const saved = (localStorage.getItem(GAS_URL_KEY) || '').trim();
+  return saved || DEFAULT_WAGE_DB_URL.trim();
+}
+
+function getEffectiveEvalDbUrl(): string {
+  const saved = (localStorage.getItem(EVAL_GAS_URL_KEY) || '').trim();
+  return saved || DEFAULT_EVAL_DB_URL.trim();
+}
 
 function normalizeEmpNo(val: unknown): string {
   if (val === null || val === undefined) return '';
@@ -339,6 +360,7 @@ export function calculateEmployeeRow(emp: EmployeeRow): CalculatedEmployeeRow {
 }
 
 const GAS_SCRIPT_SAMPLE = `// Google Apps Script (Code.gs) API 연동 규격 요약:
+// 0. GET  ?action=verifyPin&pin=1234  -> { status: "success", verified: true } ('설정' 탭 또는 ScriptProperties PIN 대조)
 // 1. GET  ?action=listYears           -> { status: "success", years: [{ year, minWage, locked, updatedAt, note }] }
 // 2. GET  ?action=getYear&year=2027   -> { status: "success", config: { year, minWage, locked, note }, employees: [...] }
 // 3. POST (Content-Type: text/plain;charset=utf-8)
@@ -506,16 +528,30 @@ export default function App() {
     };
   });
 
-  const [gasUrl, setGasUrl] = useState<string>(() => localStorage.getItem(GAS_URL_KEY) || '');
-  const [gasUrlDraft, setGasUrlDraft] = useState<string>(() => localStorage.getItem(GAS_URL_KEY) || '');
-  const [evalGasUrl, setEvalGasUrl] = useState<string>(() => localStorage.getItem(EVAL_GAS_URL_KEY) || '');
-  const [evalGasUrlDraft, setEvalGasUrlDraft] = useState<string>(() => localStorage.getItem(EVAL_GAS_URL_KEY) || '');
+  const [gasUrl, setGasUrl] = useState<string>(() => getEffectiveWageDbUrl());
+  const [gasUrlDraft, setGasUrlDraft] = useState<string>(() => getEffectiveWageDbUrl());
+  const [evalGasUrl, setEvalGasUrl] = useState<string>(() => getEffectiveEvalDbUrl());
+  const [evalGasUrlDraft, setEvalGasUrlDraft] = useState<string>(() => getEffectiveEvalDbUrl());
   const [isTestingEvalUrl, setIsTestingEvalUrl] = useState<boolean>(false);
   const [isLoadingEvalGrades, setIsLoadingEvalGrades] = useState<boolean>(false);
   const [dbYearsMeta, setDbYearsMeta] = useState<Record<number, DbYearMeta>>({});
   const [isDbModalOpen, setIsDbModalOpen] = useState(false);
   const [confirmModal, setConfirmModal] = useState<'lock' | 'unlock' | null>(null);
   const [copiedScript, setCopiedScript] = useState(false);
+
+  // Admin PIN Lock Screen state (verified status cached in sessionStorage until tab closes)
+  const [isPinVerified, setIsPinVerified] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem(PIN_VERIFIED_SESSION_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [pinInput, setPinInput] = useState<string>('');
+  const [pinError, setPinError] = useState<string>('');
+  const [isVerifyingPin, setIsVerifyingPin] = useState<boolean>(false);
+  const [showPinUrlInput, setShowPinUrlInput] = useState<boolean>(false);
+  const hasAutoLoadedDbRef = useRef<boolean>(false);
 
   // Filters & Selection
   const [filterJobType, setFilterJobType] = useState<string>('ALL');
@@ -1483,21 +1519,112 @@ export default function App() {
   };
 
   useEffect(() => {
-    if (gasUrl) {
-      fetchDbYearsList(gasUrl, true);
+    if (!isPinVerified || !gasUrl) return;
+    fetchDbYearsList(gasUrl, true);
+    if (!hasAutoLoadedDbRef.current) {
+      hasAutoLoadedDbRef.current = true;
+      loadYearFromGoogleSheets(state.currentYear, gasUrl);
     }
-  }, [gasUrl]);
+  }, [gasUrl, isPinVerified]);
+
+  const handleVerifyPin = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const trimmedPin = pinInput.trim();
+    if (!trimmedPin) {
+      setPinError('관리자 비밀번호(PIN)를 입력해주세요.');
+      return;
+    }
+
+    const candidateUrl = (showPinUrlInput ? gasUrlDraft.trim() : '') || gasUrl.trim() || DEFAULT_WAGE_DB_URL.trim();
+    if (!candidateUrl) {
+      setShowPinUrlInput(true);
+      setPinError(
+        '검증할 Google Apps Script 웹 앱 URL이 설정되어 있지 않습니다. 아래에 웹 앱 URL을 입력하거나 코드 상단 DEFAULT_WAGE_DB_URL에 URL을 설정해주세요.'
+      );
+      return;
+    }
+
+    setIsVerifyingPin(true);
+    setPinError('');
+    try {
+      const res = await fetch(buildGasUrl(candidateUrl, { action: 'verifyPin', pin: trimmedPin }));
+      const json = await res.json();
+
+      const isMatched = Boolean(
+        json &&
+          (json.verified === true ||
+            json.valid === true ||
+            json.match === true ||
+            json.ok === true ||
+            (json.status === 'success' &&
+              json.verified !== false &&
+              json.valid !== false &&
+              json.match !== false &&
+              json.ok !== false))
+      );
+
+      if (!isMatched) {
+        setPinError(
+          (json && typeof json.message === 'string' && json.message) ||
+            '비밀번호(PIN)가 일치하지 않습니다. 다시 확인해주세요.'
+        );
+        return;
+      }
+
+      if (showPinUrlInput && gasUrlDraft.trim()) {
+        localStorage.setItem(GAS_URL_KEY, gasUrlDraft.trim());
+        setGasUrl(gasUrlDraft.trim());
+      }
+
+      try {
+        sessionStorage.setItem(PIN_VERIFIED_SESSION_KEY, 'true');
+      } catch {
+        // Ignore sessionStorage errors
+      }
+      hasAutoLoadedDbRef.current = false;
+      setIsPinVerified(true);
+      setPinInput('');
+      setPinError('');
+      showNotice('관리자 인증이 완료되었습니다. DB 데이터를 동기화합니다.', 'success');
+    } catch (err) {
+      console.error('PIN verification failed:', err);
+      setPinError(
+        'Apps Script 웹 앱 연결 또는 PIN 검증에 실패했습니다. 웹 앱 URL과 배포 권한(모든 사용자), verifyPin 액션을 확인해주세요.'
+      );
+    } finally {
+      setIsVerifyingPin(false);
+    }
+  };
+
+  const handleLockSession = () => {
+    try {
+      sessionStorage.removeItem(PIN_VERIFIED_SESSION_KEY);
+    } catch {
+      // Ignore
+    }
+    setPinInput('');
+    setPinError('');
+    setIsPinVerified(false);
+  };
 
   const handleSaveGasUrl = () => {
     const trimmed = gasUrlDraft.trim();
     if (trimmed) {
       localStorage.setItem(GAS_URL_KEY, trimmed);
       setGasUrl(trimmed);
-      fetchDbYearsList(trimmed, true);
+      if (isPinVerified) {
+        fetchDbYearsList(trimmed, true);
+      }
     } else {
       localStorage.removeItem(GAS_URL_KEY);
-      setGasUrl('');
-      setDbYearsMeta({});
+      const fallbackWageUrl = DEFAULT_WAGE_DB_URL.trim();
+      setGasUrl(fallbackWageUrl);
+      setGasUrlDraft(fallbackWageUrl);
+      if (fallbackWageUrl && isPinVerified) {
+        fetchDbYearsList(fallbackWageUrl, true);
+      } else {
+        setDbYearsMeta({});
+      }
     }
 
     const trimmedEvalUrl = evalGasUrlDraft.trim();
@@ -1506,7 +1633,9 @@ export default function App() {
       setEvalGasUrl(trimmedEvalUrl);
     } else {
       localStorage.removeItem(EVAL_GAS_URL_KEY);
-      setEvalGasUrl('');
+      const fallbackEvalUrl = DEFAULT_EVAL_DB_URL.trim();
+      setEvalGasUrl(fallbackEvalUrl);
+      setEvalGasUrlDraft(fallbackEvalUrl);
     }
 
     showNotice('DB 연동 설정이 브라우저에 저장되었습니다.', 'success');
@@ -1789,15 +1918,16 @@ export default function App() {
     }
   };
 
-  const loadYearFromGoogleSheets = async (yearToLoad?: number) => {
-    if (!gasUrl) {
+  const loadYearFromGoogleSheets = async (yearToLoad?: number, urlOverride?: string) => {
+    const targetUrl = (urlOverride ?? gasUrl).trim();
+    if (!targetUrl) {
       setIsDbModalOpen(true);
       return;
     }
     const selectedYear = yearToLoad ?? targetYear;
     try {
       showNotice(`Google Sheets DB에서 ${selectedYear}년 데이터를 불러오는 중...`, 'info');
-      const res = await fetch(buildGasUrl(gasUrl, { action: 'getYear', year: selectedYear }));
+      const res = await fetch(buildGasUrl(targetUrl, { action: 'getYear', year: selectedYear }));
       const json = await res.json();
 
       if (json && json.status === 'error') {
@@ -1836,7 +1966,7 @@ export default function App() {
         });
         setSelectedIds(new Set());
         showNotice(`Google Sheets DB에서 ${parsedYear}년 직원 ${mappedEmployees.length}명 데이터를 불러왔습니다.`, 'success');
-        fetchDbYearsList(gasUrl, true);
+        fetchDbYearsList(targetUrl, true);
       } else {
         showNotice(`DB에 저장된 ${selectedYear}년 직원 데이터가 없습니다.`, 'error');
       }
@@ -1960,6 +2090,17 @@ export default function App() {
         </nav>
 
         <div className="flex items-center gap-2 shrink-0">
+          {isPinVerified && (
+            <button
+              type="button"
+              onClick={handleLockSession}
+              title="현재 탭의 PIN 인증을 해제하고 화면을 잠급니다"
+              className="px-2.5 py-1.5 text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer inline-flex items-center gap-1"
+            >
+              <Lock className="w-3 h-3" />
+              <span>화면 잠금</span>
+            </button>
+          )}
           <button
             onClick={() => {
               setGasUrlDraft(gasUrl);
@@ -1981,8 +2122,12 @@ export default function App() {
         onChange={handleExcelUpload}
       />
 
-      {/* Main Content */}
-      <main className="flex-1 px-4 py-3 max-w-[1920px] w-full mx-auto space-y-3">
+      {/* Main Content (Protected behind PIN Verification) */}
+      <main
+        className={`flex-1 px-4 py-3 max-w-[1920px] w-full mx-auto space-y-3 transition-all ${
+          !isPinVerified ? 'pointer-events-none select-none blur-md opacity-20 overflow-hidden max-h-[80vh]' : ''
+        }`}
+      >
         {/* Top Summary KPI Cards (6 Columns) */}
         <section className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5">
           <div className="bg-white border border-slate-200 rounded px-3.5 py-2.5">
@@ -3103,10 +3248,16 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => {
-                          setEvalGasUrlDraft('');
                           localStorage.removeItem(EVAL_GAS_URL_KEY);
-                          setEvalGasUrl('');
-                          showNotice('인사평가 DB 연동 URL이 해제되었습니다.', 'info');
+                          const fallbackEvalUrl = DEFAULT_EVAL_DB_URL.trim();
+                          setEvalGasUrlDraft(fallbackEvalUrl);
+                          setEvalGasUrl(fallbackEvalUrl);
+                          showNotice(
+                            fallbackEvalUrl
+                              ? '브라우저 저장 URL을 초기화하고 코드 내장 기본 인사평가 DB URL로 복원했습니다.'
+                              : '인사평가 DB 연동 URL이 해제되었습니다.',
+                            'info'
+                          );
                         }}
                         className="px-2.5 py-1 text-[11px] text-red-600 hover:bg-red-50 rounded cursor-pointer whitespace-nowrap"
                       >
@@ -3129,11 +3280,17 @@ export default function App() {
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
               <button
                 onClick={() => {
-                  setGasUrlDraft('');
                   localStorage.removeItem(GAS_URL_KEY);
-                  setGasUrl('');
+                  const fallbackWageUrl = DEFAULT_WAGE_DB_URL.trim();
+                  setGasUrlDraft(fallbackWageUrl);
+                  setGasUrl(fallbackWageUrl);
                   setIsDbModalOpen(false);
-                  showNotice('Google Sheets DB 연동이 해제되었습니다.', 'info');
+                  showNotice(
+                    fallbackWageUrl
+                      ? '브라우저 저장 URL을 초기화하고 코드 내장 기본 DB URL로 복원했습니다.'
+                      : 'Google Sheets DB 연동이 해제되었습니다.',
+                    'info'
+                  );
                 }}
                 className="px-3 py-1.5 text-xs text-red-600 hover:bg-red-50 rounded cursor-pointer"
               >
@@ -3152,6 +3309,124 @@ export default function App() {
                 URL 저장
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Admin PIN Verification Lock Modal */}
+      {!isPinVerified && (
+        <div className="fixed inset-0 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center z-[100] p-4">
+          <div className="bg-white border border-slate-200 rounded-lg max-w-md w-full p-6 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded bg-slate-900 text-white flex items-center justify-center">
+                  <Lock className="w-3.5 h-3.5" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900">
+                    관리자 접근 비밀번호(PIN) 확인
+                  </h2>
+                  <p className="text-[11px] text-slate-500">
+                    대성스틸 임금인상 시뮬레이터 보안 잠금
+                  </p>
+                </div>
+              </div>
+              <span
+                className={`text-[11px] font-semibold px-2 py-0.5 rounded border ${
+                  gasUrl
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                    : 'bg-amber-50 text-amber-800 border-amber-200'
+                }`}
+              >
+                {gasUrl ? 'DB 연결 준비됨' : 'DB URL 미설정'}
+              </span>
+            </div>
+
+            <form onSubmit={handleVerifyPin} className="space-y-3.5">
+              <p className="text-xs text-slate-600 leading-relaxed">
+                급여 데이터 보호를 위해 Google Sheets(<code className="font-num">설정</code> 탭 또는 스크립트 속성)에 등록된 관리자 비밀번호(PIN)를 입력해주세요. 인증은 현재 브라우저 탭이 닫히기 전까지 유지됩니다.
+              </p>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-800 mb-1">
+                  관리자 비밀번호 (PIN)
+                </label>
+                <input
+                  type="password"
+                  autoFocus
+                  value={pinInput}
+                  onChange={e => {
+                    setPinInput(e.target.value);
+                    if (pinError) setPinError('');
+                  }}
+                  placeholder="비밀번호(PIN) 입력"
+                  className="w-full px-3 py-2 text-sm font-bold tracking-widest text-center border border-slate-300 rounded focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 font-num"
+                />
+              </div>
+
+              {(!gasUrl || showPinUrlInput) && (
+                <div className="bg-slate-50 border border-slate-200 rounded p-2.5 space-y-1.5">
+                  <label className="block text-[11px] font-semibold text-slate-700">
+                    임금 시뮬레이터 Apps Script 웹 앱 URL
+                  </label>
+                  <input
+                    type="url"
+                    value={gasUrlDraft}
+                    onChange={e => setGasUrlDraft(e.target.value)}
+                    placeholder="https://script.google.com/macros/s/.../exec"
+                    className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded focus:outline-none focus:border-blue-600 font-num"
+                  />
+                  <p className="text-[10.5px] text-slate-500">
+                    코드 상단 <code className="font-num">DEFAULT_WAGE_DB_URL</code>에 URL을 내장해두면 다른 PC에서도 이 입력란 없이 바로 PIN만 입력해 접속할 수 있습니다.
+                  </p>
+                </div>
+              )}
+
+              {pinError && (
+                <div className="px-3 py-2 rounded bg-red-50 border border-red-200 text-xs text-red-700 flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                  <span className="leading-snug">{pinError}</span>
+                </div>
+              )}
+
+              <div className="flex items-center justify-between pt-1">
+                <button
+                  type="button"
+                  onClick={() => setShowPinUrlInput(prev => !prev)}
+                  className="text-[11px] text-slate-500 hover:text-slate-800 underline cursor-pointer"
+                >
+                  {showPinUrlInput ? 'DB URL 입력란 닫기' : 'DB URL 직접 설정/변경'}
+                </button>
+
+                <div className="flex items-center gap-2">
+                  {!gasUrl && !gasUrlDraft.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        try {
+                          sessionStorage.setItem(PIN_VERIFIED_SESSION_KEY, 'true');
+                        } catch {
+                          // Ignore
+                        }
+                        setIsPinVerified(true);
+                        setPinError('');
+                        showNotice('DB 미연결 상태이므로 로컬 샘플 모드로 진입했습니다.', 'info');
+                      }}
+                      className="px-3 py-2 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded transition-colors cursor-pointer"
+                    >
+                      로컬 샘플 모드로 열기
+                    </button>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={isVerifyingPin}
+                    className="px-5 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded transition-colors disabled:opacity-50 cursor-pointer"
+                  >
+                    {isVerifyingPin ? 'PIN 확인 중...' : '확인 및 잠금 해제'}
+                  </button>
+                </div>
+              </div>
+            </form>
           </div>
         </div>
       )}
