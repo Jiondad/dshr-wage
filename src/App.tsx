@@ -79,6 +79,14 @@ export interface YearDataset {
 
 const STANDARD_RANKS = ['사원', '주임', '대리', '과장', '차장', '부장', '조장', '반장', '직장', '실장', '이사'];
 
+const GRADE_TEXT_COLOR_CLASS: Record<GradeType, string> = {
+  S: 'text-blue-600',
+  A: 'text-green-600',
+  B: 'text-gray-900',
+  C: 'text-amber-600',
+  D: 'text-red-600'
+};
+
 export interface DbYearMeta {
   year: number;
   minWage: number;
@@ -2324,7 +2332,7 @@ export default function App() {
                 <span className="font-semibold text-slate-700 whitespace-nowrap">등급별:</span>
                 {(['S', 'A', 'B', 'C', 'D'] as GradeType[]).map(g => (
                   <label key={g} className="flex items-center gap-0.5 font-medium text-slate-700">
-                    <span>{g}</span>
+                    <span className={`font-bold ${GRADE_TEXT_COLOR_CLASS[g]}`}>{g}</span>
                     <input
                       type="number"
                       step="0.5"
@@ -2337,7 +2345,7 @@ export default function App() {
                           gradeRates: { ...ds.gradeRates, [g]: v }
                         }));
                       }}
-                      className="w-10 px-1 py-0.5 text-right font-num bg-white border border-slate-300 rounded"
+                      className="w-10 px-1 py-0.5 text-right font-num bg-white border border-slate-300 rounded text-slate-900"
                     />
                   </label>
                 ))}
@@ -2842,10 +2850,16 @@ export default function App() {
                             onChange={e =>
                               handleUpdateEmpField(emp.id, 'grade', e.target.value as GradeType)
                             }
-                            className="w-full bg-transparent text-[11.5px] font-bold text-center focus:outline-none cursor-pointer"
+                            className={`w-full bg-transparent text-[11.5px] font-bold text-center focus:outline-none cursor-pointer disabled:opacity-100 ${
+                              GRADE_TEXT_COLOR_CLASS[emp.grade] || 'text-gray-900'
+                            }`}
                           >
                             {(['S', 'A', 'B', 'C', 'D'] as GradeType[]).map(g => (
-                              <option key={g} value={g}>
+                              <option
+                                key={g}
+                                value={g}
+                                className={`font-bold bg-white ${GRADE_TEXT_COLOR_CLASS[g]}`}
+                              >
                                 {g}
                               </option>
                             ))}
