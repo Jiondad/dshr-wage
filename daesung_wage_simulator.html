@@ -35,25 +35,28 @@
     }
     th, td {
       border: 1px solid #e2e8f0;
-      padding: 4px 5px;
+      padding: 4px 6px;
       font-size: 11.5px;
       line-height: 1.25;
       overflow: hidden;
-      text-overflow: ellipsis;
       white-space: nowrap;
+    }
+    td {
+      text-overflow: ellipsis;
     }
     th {
       background-color: #f1f5f9;
       font-weight: 600;
       color: #334155;
       text-align: center;
+      white-space: nowrap;
     }
     input.cell-input {
       width: 100%;
       background: transparent;
       border: 1px solid transparent;
       border-radius: 3px;
-      padding: 2px 3px;
+      padding: 2px 0;
       font-size: 11.5px;
       outline: none;
       transition: border-color 0.15s, background-color 0.15s;
@@ -412,67 +415,67 @@
           <colgroup>
             <col style="width: 22px;" /> <!-- Checkbox -->
             <col style="width: 24px;" /> <!-- NO -->
-            <col style="width: 44px;" /> <!-- 직종 -->
-            <col style="width: 54px;" /> <!-- 부서 -->
-            <col style="width: 52px;" /> <!-- 성명 -->
-            <col style="width: 50px;" /> <!-- 직급 -->
-            <col style="width: 44px;" /> <!-- 승진 -->
-            <col style="width: 86px;" /> <!-- 최초입사일 -->
-            <col style="width: 86px;" /> <!-- 최근승진일 -->
-            <col style="width: 34px;" /> <!-- 연장h -->
-            <col style="width: 72px;" /> <!-- 기준 기본급 -->
-            <col style="width: 54px;" /> <!-- 현행 통상시급 -->
-            <col style="width: 60px;" /> <!-- 현행 연장수당 -->
-            <col style="width: 72px;" /> <!-- 현행 월급여 -->
-            <col style="width: 82px;" /> <!-- 현행 연급여 -->
-            <col style="width: 32px;" /> <!-- 등급 -->
+            <col style="width: 42px;" /> <!-- 직종 -->
+            <col style="width: 52px;" /> <!-- 부서 -->
+            <col style="width: 46px;" /> <!-- 성명 -->
+            <col style="width: 38px;" /> <!-- 직급 -->
+            <col style="width: 42px;" /> <!-- 승진 -->
+            <col style="width: 72px;" /> <!-- 최초입사일 -->
+            <col style="width: 72px;" /> <!-- 최근승진일 -->
+            <col style="width: 42px;" /> <!-- 연장h -->
+            <col style="width: 78px;" /> <!-- 기준 기본급 -->
+            <col style="width: 56px;" /> <!-- 현행 통상시급 -->
+            <col style="width: 64px;" /> <!-- 현행 연장수당 -->
+            <col style="width: 76px;" /> <!-- 현행 월급여 -->
+            <col style="width: 84px;" /> <!-- 현행 연급여 -->
+            <col style="width: 34px;" /> <!-- 등급 -->
             <col style="width: 58px;" /> <!-- 인상률(%) -->
-            <col style="width: 72px;" /> <!-- 1차 산정 기본급 -->
-            <col style="width: 88px;" /> <!-- 적용 확정 기본급 (Input) -->
-            <col style="width: 64px;" /> <!-- 기본급 인상액 -->
+            <col style="width: 76px;" /> <!-- 1차 산정 기본급 -->
+            <col style="width: 106px;" /> <!-- 적용 확정 기본급 (Input) -->
+            <col style="width: 78px;" /> <!-- 기본급 인상액 -->
             <col style="width: 58px;" /> <!-- 차기 통상시급 -->
-            <col style="width: 60px;" /> <!-- 차기 연장수당 -->
-            <col style="width: 72px;" /> <!-- 차기 월급여 -->
-            <col style="width: 82px;" /> <!-- 차기 연급여 -->
-            <col style="width: 70px;" /> <!-- 급여인상액(연) -->
-            <col style="width: 46px;" /> <!-- 총인상률 -->
+            <col style="width: 64px;" /> <!-- 차기 연장수당 -->
+            <col style="width: 76px;" /> <!-- 차기 월급여 -->
+            <col style="width: 84px;" /> <!-- 차기 연급여 -->
+            <col style="width: 80px;" /> <!-- 급여인상액(연) -->
+            <col style="width: 50px;" /> <!-- 총인상률 -->
           </colgroup>
           <thead>
             <tr>
-              <th rowspan="2"><input type="checkbox" id="checkAll" onchange="toggleSelectAll(this.checked)" /></th>
-              <th rowspan="2">NO</th>
-              <th rowspan="2">직종</th>
-              <th rowspan="2">팀명</th>
-              <th rowspan="2">성명</th>
-              <th rowspan="2">직급</th>
-              <th rowspan="2" class="bg-amber-50 text-amber-900" style="padding: 4px 2px;">승진</th>
-              <th rowspan="2">최초입사일</th>
-              <th rowspan="2">최근승진일</th>
-              <th rowspan="2">연장<br/>(h)</th>
-              <th colspan="5" id="thGroupBaseYear" class="bg-slate-100 text-slate-700">2026년 현행 급여 내역</th>
-              <th colspan="5" id="thGroupSim" class="bg-blue-50 text-blue-900">2027년 기본급 산정 및 확정 (Step 1 · 2)</th>
-              <th colspan="6" id="thGroupNextYear" class="bg-emerald-50/70 text-emerald-950">2027년 적용 급여 및 연간 소요액</th>
+              <th rowspan="2" class="whitespace-nowrap px-0.5"><input type="checkbox" id="checkAll" onchange="toggleSelectAll(this.checked)" /></th>
+              <th rowspan="2" class="whitespace-nowrap px-1.5">NO</th>
+              <th rowspan="2" class="whitespace-nowrap px-1.5">직종</th>
+              <th rowspan="2" class="whitespace-nowrap px-1.5">팀명</th>
+              <th rowspan="2" class="whitespace-nowrap px-1.5">성명</th>
+              <th rowspan="2" class="whitespace-nowrap px-1.5">직급</th>
+              <th rowspan="2" class="bg-amber-50 text-amber-900 whitespace-nowrap px-1">승진</th>
+              <th rowspan="2" class="whitespace-nowrap px-1">최초입사일</th>
+              <th rowspan="2" class="whitespace-nowrap px-1">최근승진일</th>
+              <th rowspan="2" class="whitespace-nowrap px-1">연장(h)</th>
+              <th colspan="5" id="thGroupBaseYear" class="bg-slate-100 text-slate-700 whitespace-nowrap px-1.5">2026년 현행 급여 내역</th>
+              <th colspan="5" id="thGroupSim" class="bg-blue-50 text-blue-900 whitespace-nowrap px-1.5">2027년 기본급 산정 및 확정 (Step 1 · 2)</th>
+              <th colspan="6" id="thGroupNextYear" class="bg-emerald-50/70 text-emerald-950 whitespace-nowrap px-1.5">2027년 적용 급여 및 연간 소요액</th>
             </tr>
             <tr>
               <!-- 현행 5개 표시 (자격수당·기타수당 내부 유지, 화면 숨김) -->
-              <th id="thBaseSalary" class="bg-slate-100">2026 기본급</th>
-              <th class="bg-slate-100">통상시급</th>
-              <th class="bg-slate-100">연장수당</th>
-              <th class="bg-slate-100">현행 월급여</th>
-              <th class="bg-slate-100">현행 연급여</th>
+              <th id="thBaseSalary" class="bg-slate-100 whitespace-nowrap px-1.5">2026년 기본급</th>
+              <th class="bg-slate-100 whitespace-nowrap px-1.5">통상시급</th>
+              <th class="bg-slate-100 whitespace-nowrap px-1.5">연장수당</th>
+              <th class="bg-slate-100 whitespace-nowrap px-1.5">현행 월급여</th>
+              <th class="bg-slate-100 whitespace-nowrap px-1.5">현행 연급여</th>
               <!-- 시뮬레이션 5개 -->
-              <th class="bg-blue-50 text-blue-900">등급</th>
-              <th class="bg-blue-50 text-blue-900">인상률(%)</th>
-              <th class="bg-blue-50 text-blue-900">1차 산정</th>
-              <th id="thConfirmedSalary" class="bg-blue-100/90 text-blue-950 font-bold">2027 확정기본급</th>
-              <th class="bg-blue-50 text-blue-900">기본급인상액</th>
+              <th class="bg-blue-50 text-blue-900 whitespace-nowrap px-1">등급</th>
+              <th class="bg-blue-50 text-blue-900 whitespace-nowrap px-1.5">인상률(%)</th>
+              <th class="bg-blue-50 text-blue-900 whitespace-nowrap px-1.5">1차 산정</th>
+              <th id="thConfirmedSalary" class="bg-blue-100/90 text-blue-950 font-bold whitespace-nowrap px-1.5">2027년 확정 기본급</th>
+              <th class="bg-blue-50 text-blue-900 whitespace-nowrap px-1.5">기본급 인상액</th>
               <!-- 차기 6개 -->
-              <th class="bg-emerald-50/70 text-emerald-950">차기 시급</th>
-              <th class="bg-emerald-50/70 text-emerald-950">차기 연장</th>
-              <th class="bg-emerald-50/70 text-emerald-950">차기 월급여</th>
-              <th class="bg-emerald-50/70 text-emerald-950">차기 연급여</th>
-              <th class="bg-emerald-50/70 text-emerald-950">연간 인상액</th>
-              <th class="bg-emerald-50/70 text-emerald-950">총인상률</th>
+              <th class="bg-emerald-50/70 text-emerald-950 whitespace-nowrap px-1.5">차기 시급</th>
+              <th class="bg-emerald-50/70 text-emerald-950 whitespace-nowrap px-1.5">차기 연장</th>
+              <th class="bg-emerald-50/70 text-emerald-950 whitespace-nowrap px-1.5">차기 월급여</th>
+              <th class="bg-emerald-50/70 text-emerald-950 whitespace-nowrap px-1.5">차기 연급여</th>
+              <th class="bg-emerald-50/70 text-emerald-950 whitespace-nowrap px-1.5">급여인상액(연)</th>
+              <th class="bg-emerald-50/70 text-emerald-950 whitespace-nowrap px-1.5">총인상률</th>
             </tr>
           </thead>
           <tbody id="wageTableBody">
@@ -1125,56 +1128,56 @@
 
         return `
           <tr data-row-id="${emp.id}" onclick="setActiveRow(${emp.id})" onfocusin="setActiveRow(${emp.id})" class="${rowClass}">
-            <td class="text-center">
+            <td class="text-center px-0.5">
               <input type="checkbox" ${checked} ${disabledAttr} onchange="toggleSelectRow(${emp.id}, this.checked)" />
             </td>
-            <td class="text-center font-num text-slate-500">${emp.no}</td>
-            <td>
+            <td class="text-center font-num text-slate-500 px-1.5">${emp.no}</td>
+            <td class="px-1">
               <select class="cell-select" ${disabledAttr} onchange="updateEmpField(${emp.id}, 'jobType', this.value)">
                 <option value="사무직" ${emp.jobType === '사무직' ? 'selected' : ''}>사무직</option>
                 <option value="생산직" ${emp.jobType === '생산직' ? 'selected' : ''}>생산직</option>
               </select>
             </td>
-            <td>
+            <td class="px-1.5">
               <input type="text" class="cell-input" value="${emp.dept}" ${disabledAttr} onchange="updateEmpField(${emp.id}, 'dept', this.value)" />
             </td>
-            <td>
+            <td class="px-1.5">
               <input type="text" class="cell-input font-semibold text-slate-900" value="${emp.name}" ${disabledAttr} onchange="updateEmpField(${emp.id}, 'name', this.value)" />
             </td>
-            <td>
+            <td class="px-1.5">
               <input type="text" list="rankOptions" class="${rankInputClass}" value="${emp.rank}" ${disabledAttr} title="${isPromoted ? '승진 후 새 직급을 선택하거나 직접 입력하세요' : '직급 입력 또는 선택'}" onchange="updateEmpField(${emp.id}, 'rank', this.value)" />
             </td>
-            <td class="text-center" style="padding: 2px;">
+            <td class="text-center px-0.5">
               <button type="button" ${disabledAttr} onclick="toggleEmployeePromotion(${emp.id})" title="${isPromoted ? `${targetYear}-01-01 승진 지정됨 (클릭 시 해제 및 기존 승진일 복구)` : `${targetYear}-01-01 승진 대상자로 지정`}" class="${promoBtnClass}">
                 ${isPromoted ? '1/1승진' : '승진'}
               </button>
             </td>
-            <td>
+            <td class="px-0.5">
               <input type="text" maxlength="10" placeholder="YYYY-MM-DD" class="cell-input text-center font-num text-slate-800" value="${emp.hireDate || ''}" ${disabledAttr} onchange="this.value=normalizeDateString(this.value);updateEmpField(${emp.id}, 'hireDate', this.value)" />
             </td>
-            <td>
+            <td class="px-0.5">
               <input type="text" maxlength="10" placeholder="YYYY-MM-DD" class="cell-input text-center font-num ${isPromoted ? 'font-bold text-amber-950' : 'text-slate-800'}" value="${emp.promoDate || ''}" ${disabledAttr} onchange="this.value=normalizeDateString(this.value);updateEmpField(${emp.id}, 'promoDate', this.value)" />
             </td>
-            <td>
+            <td class="px-1">
               <input type="number" class="cell-input text-right font-num" value="${emp.overtimeHours}" ${disabledAttr} onchange="updateEmpNumericField(${emp.id}, 'overtimeHours', this.value)" />
             </td>
-            <td>
+            <td class="px-1.5">
               <input type="text" class="cell-input text-right font-num" value="${formatNumber(emp.baseSalary)}" ${disabledAttr} onchange="updateEmpNumericField(${emp.id}, 'baseSalary', this.value)" />
             </td>
-            <td class="text-right font-num text-slate-600">${formatNumber(emp.currentHourlyWage)}</td>
-            <td class="text-right font-num text-slate-600">${formatNumber(emp.currentOvertimePay)}</td>
-            <td class="text-right font-num font-medium text-slate-800">${formatNumber(emp.currentMonthlyPay)}</td>
-            <td class="text-right font-num text-slate-700">${formatNumber(emp.currentAnnualPay)}</td>
-            <td class="${isPromoted ? '' : 'bg-blue-50/30'}">
+            <td class="text-right font-num text-slate-600 px-1.5">${formatNumber(emp.currentHourlyWage)}</td>
+            <td class="text-right font-num text-slate-600 px-1.5">${formatNumber(emp.currentOvertimePay)}</td>
+            <td class="text-right font-num font-medium text-slate-800 px-1.5">${formatNumber(emp.currentMonthlyPay)}</td>
+            <td class="text-right font-num text-slate-700 px-1.5">${formatNumber(emp.currentAnnualPay)}</td>
+            <td class="px-0.5 ${isPromoted ? '' : 'bg-blue-50/30'}">
               <select class="cell-select font-bold text-center" ${disabledAttr} onchange="updateEmpField(${emp.id}, 'grade', this.value)">
                 ${['S', 'A', 'B', 'C', 'D'].map(g => `<option value="${g}" ${emp.grade === g ? 'selected' : ''}>${g}</option>`).join('')}
               </select>
             </td>
-            <td class="text-right font-num font-semibold ${emp.isManual ? 'text-amber-700' : 'text-blue-700'}">
+            <td class="text-right font-num font-semibold px-1.5 ${emp.isManual ? 'text-amber-700' : 'text-blue-700'}">
               ${emp.appliedRate.toFixed(2)}%${emp.isManual ? ' <span class="text-[10px] font-normal text-amber-700">·수동</span>' : ''}
             </td>
-            <td class="text-right font-bold font-num text-slate-900 ${isPromoted ? '' : 'bg-blue-50/30'}">${formatNumber(emp.step1Salary)}</td>
-            <td class="${isPromoted ? '' : 'bg-blue-50/70'}">
+            <td class="text-right font-bold font-num text-slate-900 px-1.5 ${isPromoted ? '' : 'bg-blue-50/30'}">${formatNumber(emp.step1Salary)}</td>
+            <td class="px-1 ${isPromoted ? '' : 'bg-blue-50/70'}">
               <input
                 type="text"
                 data-confirmed-idx="${idx}"
@@ -1187,17 +1190,17 @@
                 onkeydown="handleConfirmedKeydown(event, ${idx}, ${emp.id})"
               />
             </td>
-            <td class="text-right font-num font-medium ${emp.baseRaiseAmount >= 0 ? 'text-blue-700' : 'text-red-600'}">
+            <td class="text-right font-num font-medium px-1.5 ${emp.baseRaiseAmount >= 0 ? 'text-blue-700' : 'text-red-600'}">
               ${emp.baseRaiseAmount >= 0 ? '+' : ''}${formatNumber(emp.baseRaiseAmount)}
             </td>
-            <td class="text-right font-num font-semibold ${isUnderMinWage ? 'text-red-700' : 'text-slate-800'}">
+            <td class="text-right font-num font-semibold px-1.5 ${isUnderMinWage ? 'text-red-700' : 'text-slate-800'}">
               ${formatNumber(emp.nextHourlyWage)}${isUnderMinWage ? ' <span class="text-[10px] text-red-600 font-bold">!미달</span>' : ''}
             </td>
-            <td class="text-right font-num text-slate-600">${formatNumber(emp.nextOvertimePay)}</td>
-            <td class="text-right font-num font-semibold text-emerald-900">${formatNumber(emp.nextMonthlyPay)}</td>
-            <td class="text-right font-num font-semibold text-emerald-950">${formatNumber(emp.nextAnnualPay)}</td>
-            <td class="text-right font-num font-bold text-indigo-700">+${formatNumber(emp.annualRaiseAmount)}</td>
-            <td class="text-right font-num font-semibold text-indigo-700">${emp.totalRaiseRate.toFixed(2)}%</td>
+            <td class="text-right font-num text-slate-600 px-1.5">${formatNumber(emp.nextOvertimePay)}</td>
+            <td class="text-right font-num font-semibold text-emerald-900 px-1.5">${formatNumber(emp.nextMonthlyPay)}</td>
+            <td class="text-right font-num font-semibold text-emerald-950 px-1.5">${formatNumber(emp.nextAnnualPay)}</td>
+            <td class="text-right font-num font-bold text-indigo-700 px-1.5">+${formatNumber(emp.annualRaiseAmount)}</td>
+            <td class="text-right font-num font-semibold text-indigo-700 px-1.5">${emp.totalRaiseRate.toFixed(2)}%</td>
           </tr>
         `;
       }).join('');
