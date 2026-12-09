@@ -182,8 +182,33 @@ function getTodayDateString(): string {
   return `${y}-${m}-${d}`;
 }
 
+function formatDateToKstYmd(dt: Date): string {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Seoul',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).formatToParts(dt);
+    const y = parts.find(p => p.type === 'year')?.value;
+    const m = parts.find(p => p.type === 'month')?.value;
+    const d = parts.find(p => p.type === 'day')?.value;
+    if (y && m && d) return `${y}-${m}-${d}`;
+  } catch {
+    // Fallback to UTC+9 manual offset
+  }
+  const kst = new Date(dt.getTime() + 9 * 60 * 60 * 1000);
+  const y = kst.getUTCFullYear();
+  const m = String(kst.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(kst.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 function normalizeDateString(val: unknown): string {
   if (val === null || val === undefined || val === '') return '';
+  if (val instanceof Date) {
+    return !isNaN(val.getTime()) ? formatDateToKstYmd(val) : '';
+  }
   if (typeof val === 'number' && val > 10000 && val < 90000) {
     // Excel serial date -> YYYY-MM-DD
     const utcMs = Math.round((val - 25569) * 86400 * 1000);
@@ -194,10 +219,36 @@ function normalizeDateString(val: unknown): string {
     return `${y}-${m}-${d}`;
   }
   const str = String(val).trim();
-  const digits = str.replace(/[^0-9]/g, '');
-  if (digits.length === 8) {
-    return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`;
+  if (!str) return '';
+
+  // 1. 이미 YYYY-MM-DD 형태인 경우 그대로 반환
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+    return str;
   }
+
+  // 2. YYYY.M.D, YYYY/MM/DD, YYYY-M-D 등 단순 연월일 문자열
+  const ymdMatch = str.match(/^(\d{4})\s*[./-]\s*(\d{1,2})\s*[./-]\s*(\d{1,2})\.?$/);
+  if (ymdMatch) {
+    const [, y, m, d] = ymdMatch;
+    return `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
+  }
+
+  // 3. 8자리 숫자 (YYYYMMDD)
+  if (/^\d{8}$/.test(str)) {
+    return `${str.slice(0, 4)}-${str.slice(4, 6)}-${str.slice(6, 8)}`;
+  }
+
+  // 4. Google Sheets Date 문자열("Fri Feb 13 2026 00:00:00 GMT+0900...") 또는 ISO 문자열("2026-02-12T15:00:00.000Z")
+  const cleanedForParse = str.replace(/\s*\([^)]*\)\s*$/, '');
+  const parsed = new Date(cleanedForParse);
+  if (!isNaN(parsed.getTime())) {
+    return formatDateToKstYmd(parsed);
+  }
+  const parsedRaw = new Date(str);
+  if (!isNaN(parsedRaw.getTime())) {
+    return formatDateToKstYmd(parsedRaw);
+  }
+
   return str.replace(/[./]/g, '-').slice(0, 10);
 }
 
@@ -220,6 +271,8 @@ export function getInitialSampleEmployees(): EmployeeRow[] {
     const step1Salary = emp.baseSalary + raiseAmt;
     return {
       ...emp,
+      hireDate: normalizeDateString(emp.hireDate),
+      promoDate: normalizeDateString(emp.promoDate),
       step1Salary,
       confirmedSalary: step1Salary,
       isManual: false
@@ -319,8 +372,8 @@ function mapDbEmployeeToLocal(raw: Record<string, unknown>, idx: number, targetY
   const rawJob = String(raw.jobType || '생산직').trim();
   const jobType: JobType = rawJob === '사무직' ? '사무직' : '생산직';
 
-  const hireDate = normalizeDateString(raw.hireDate);
-  const promoDate = normalizeDateString(raw.promoDate);
+  const hireDate = normalizeDateString(raw.hireDate ?? raw.hire_date ?? raw['최초입사일'] ?? raw['입사일']);
+  const promoDate = normalizeDateString(raw.promoDate ?? raw.promo_date ?? raw['최근승진일'] ?? raw['승진일']);
   const inferredPromoted =
     raw.isPromoted !== undefined
       ? Boolean(raw.isPromoted)
@@ -369,8 +422,8 @@ function mapLocalEmployeeToDb(emp: EmployeeRow, idx: number) {
     position: emp.rank || '',
     team: emp.dept || '',
     jobType: emp.jobType || '생산직',
-    hireDate: emp.hireDate || '',
-    promoDate: emp.promoDate || '',
+    hireDate: normalizeDateString(emp.hireDate),
+    promoDate: normalizeDateString(emp.promoDate),
     baseSalary: calc.baseSalary,
     certAllowance: calc.qualAllowance,
     otherAllowance: calc.otherAllowance,
@@ -390,7 +443,27 @@ export default function App() {
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed && parsed.years && Object.keys(parsed.years).length > 0) {
-          return parsed;
+          const normalizedYears: Record<number, YearDataset> = {};
+          Object.entries(parsed.years).forEach(([yKey, dsVal]) => {
+            const ds = dsVal as YearDataset;
+            normalizedYears[Number(yKey)] = {
+              ...ds,
+              employees: Array.isArray(ds.employees)
+                ? ds.employees.map(emp => ({
+                    ...emp,
+                    hireDate: normalizeDateString(emp.hireDate),
+                    promoDate: normalizeDateString(emp.promoDate),
+                    ...(emp.prevPromoDate !== undefined
+                      ? { prevPromoDate: normalizeDateString(emp.prevPromoDate) }
+                      : {})
+                  }))
+                : []
+            };
+          });
+          return {
+            ...parsed,
+            years: normalizedYears
+          };
         }
       }
     } catch (e) {
@@ -1794,12 +1867,6 @@ export default function App() {
 
         <nav className="hidden lg:flex items-center gap-6 text-xs font-medium text-slate-300">
           <button
-            onClick={handleResetToSample}
-            className="hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            샘플 10명 초기화
-          </button>
-          <button
             onClick={() => fileInputRef.current?.click()}
             className="hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
@@ -1823,7 +1890,7 @@ export default function App() {
             disabled={isLoadingEvalGrades}
             className="hover:text-white transition-colors whitespace-nowrap shrink-0 disabled:opacity-40 cursor-pointer"
           >
-            {baseYear}년 인사평가 등급 불러오기
+            {isLoadingEvalGrades ? `${baseYear}년 등급 조회 중...` : `${baseYear}년 인사평가 등급 불러오기`}
           </button>
           <button
             onClick={() => postToGoogleSheets('saveYear', currentYearData)}
@@ -1934,7 +2001,7 @@ export default function App() {
 
         {/* Control Panel */}
         <section className="bg-white border border-slate-200 rounded p-3 space-y-2.5">
-          {/* Row 1: Target Year Selector, Minimum Hourly Wage, Excel & Standalone HTML Download, Confirm & Rollover */}
+          {/* Row 1: Target Year Selector, Minimum Hourly Wage, Excel IO, Confirm & Rollover */}
           <div className="flex flex-wrap items-center justify-between gap-3 pb-2.5 border-b border-slate-100">
             <div className="flex flex-wrap items-center gap-3">
               {/* Calendar-Style Year Picker Popover */}
@@ -2121,16 +2188,6 @@ export default function App() {
 
             {/* Right Controls */}
             <div className="flex flex-wrap items-center gap-1.5">
-              <a
-                href="/daesung_wage_simulator.html"
-                download="daesung_wage_simulator.html"
-                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded transition-colors whitespace-nowrap"
-                title="별도 서버 없이 로컬 PC에서 단독 실행되는 단일 HTML 파일 다운로드"
-              >
-                <FileCode className="w-3.5 h-3.5" />
-                <span>단독 HTML 다운로드</span>
-              </a>
-
               <button
                 onClick={() => fileInputRef.current?.click()}
                 className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 rounded transition-colors whitespace-nowrap cursor-pointer"
@@ -2174,9 +2231,9 @@ export default function App() {
           {/* Row 2: Step 1 & Step 2 Controls */}
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-2.5 items-stretch">
             {/* Step 1 */}
-            <div className="xl:col-span-8 flex flex-wrap items-center gap-x-2.5 gap-y-2 bg-slate-50 px-3 py-2 rounded border border-slate-200/80">
-              <span className="text-xs font-bold text-slate-800 whitespace-nowrap">Step 1. 1차 산정</span>
-              <div className="flex items-center gap-1">
+            <div className="xl:col-span-8 flex flex-wrap xl:flex-nowrap items-center gap-x-2 gap-y-1.5 bg-slate-50 px-2.5 py-2 rounded border border-slate-200/80">
+              <span className="text-xs font-bold text-slate-800 whitespace-nowrap shrink-0">Step 1. 1차 산정</span>
+              <div className="flex items-center gap-1 shrink-0">
                 <label className="text-xs text-slate-600 whitespace-nowrap">일괄 인상률</label>
                 <input
                   type="number"
@@ -2187,7 +2244,7 @@ export default function App() {
                     const val = Number(e.target.value);
                     updateCurrentYearDataset(ds => ({ ...ds, bulkRate: val }));
                   }}
-                  className="w-15 px-1.5 py-1 text-xs font-bold text-right font-num bg-white border border-slate-300 rounded focus:outline-none focus:border-blue-600"
+                  className="w-14 px-1.5 py-1 text-xs font-bold text-right font-num bg-white border border-slate-300 rounded focus:outline-none focus:border-blue-600"
                 />
                 <span className="text-xs text-slate-600">%</span>
                 <button
@@ -2199,10 +2256,10 @@ export default function App() {
                 </button>
               </div>
 
-              <span className="text-slate-300 hidden sm:inline">|</span>
+              <span className="text-slate-300 hidden sm:inline shrink-0">|</span>
 
               {/* Grade Differentiated Rates */}
-              <div className="flex flex-wrap items-center gap-1 text-[11px]">
+              <div className="flex items-center gap-1 text-[11px] shrink-0">
                 <span className="font-semibold text-slate-700 whitespace-nowrap">등급별:</span>
                 {(['S', 'A', 'B', 'C', 'D'] as GradeType[]).map(g => (
                   <label key={g} className="flex items-center gap-0.5 font-medium text-slate-700">
@@ -2230,21 +2287,12 @@ export default function App() {
                 >
                   등급별 적용
                 </button>
-                <button
-                  onClick={handleImportEvaluationGrades}
-                  disabled={isLocked || isLoadingEvalGrades}
-                  title={`인사평가 시스템(dshr-evsystem)에서 직전 연도인 ${baseYear}년 최종 평가등급(S~D)을 불러와 매핑 및 1차/확정 기본급을 재계산합니다`}
-                  className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold text-indigo-900 bg-indigo-50 hover:bg-indigo-100 border border-indigo-300 rounded transition-colors whitespace-nowrap disabled:opacity-40 cursor-pointer"
-                >
-                  <Database className="w-3 h-3 text-indigo-700" />
-                  <span>{isLoadingEvalGrades ? `${baseYear}년 등급 조회 중...` : `${baseYear}년 인사평가 등급 불러오기`}</span>
-                </button>
               </div>
 
-              <span className="text-slate-300 hidden sm:inline">|</span>
+              <span className="text-slate-300 hidden sm:inline shrink-0">|</span>
 
               {/* Promoted Differentiated Rate */}
-              <div className="flex items-center gap-1 px-2 py-0.5 rounded bg-amber-50 border border-amber-300/80">
+              <div className="flex items-center gap-1 px-2 py-0.5 rounded bg-amber-50 border border-amber-300/80 shrink-0">
                 <Award className="w-3.5 h-3.5 text-amber-700 shrink-0" />
                 <label className="text-xs font-semibold text-amber-900 whitespace-nowrap">승진자 일괄</label>
                 <input
@@ -2256,7 +2304,7 @@ export default function App() {
                     const val = Number(e.target.value);
                     updateCurrentYearDataset(ds => ({ ...ds, promotedBulkRate: val }));
                   }}
-                  className="w-14 px-1.5 py-0.5 text-xs font-bold text-right font-num bg-white border border-amber-300 rounded text-amber-950 focus:outline-none focus:border-amber-600"
+                  className="w-13 px-1.5 py-0.5 text-xs font-bold text-right font-num bg-white border border-amber-300 rounded text-amber-950 focus:outline-none focus:border-amber-600"
                 />
                 <span className="text-xs text-amber-800">%</span>
                 <button
