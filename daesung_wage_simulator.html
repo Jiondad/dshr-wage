@@ -83,10 +83,16 @@
       border-color: #1d4ed8;
       box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.25);
     }
-    input.confirmed-input:disabled, input.cell-input:disabled, select.cell-select:disabled {
+    input.confirmed-input:disabled, input.cell-input:disabled {
       background: transparent;
       border-color: transparent;
       color: #475569;
+      cursor: not-allowed;
+    }
+    select.cell-select:disabled {
+      background: transparent;
+      border-color: transparent;
+      opacity: 1;
       cursor: not-allowed;
     }
     select.cell-select {
@@ -315,11 +321,11 @@
           <!-- Grade Differentiated Rate -->
           <div class="flex items-center gap-1 text-[11px] shrink-0">
             <span class="font-semibold text-slate-700 whitespace-nowrap">등급별:</span>
-            <label class="flex items-center gap-0.5">S<input type="number" id="rateS" value="5.0" step="0.5" class="w-10 px-1 py-0.5 text-right font-num bg-white border border-slate-300 rounded" /></label>
-            <label class="flex items-center gap-0.5">A<input type="number" id="rateA" value="4.0" step="0.5" class="w-10 px-1 py-0.5 text-right font-num bg-white border border-slate-300 rounded" /></label>
-            <label class="flex items-center gap-0.5">B<input type="number" id="rateB" value="3.0" step="0.5" class="w-10 px-1 py-0.5 text-right font-num bg-white border border-slate-300 rounded" /></label>
-            <label class="flex items-center gap-0.5">C<input type="number" id="rateC" value="2.0" step="0.5" class="w-10 px-1 py-0.5 text-right font-num bg-white border border-slate-300 rounded" /></label>
-            <label class="flex items-center gap-0.5">D<input type="number" id="rateD" value="0.0" step="0.5" class="w-10 px-1 py-0.5 text-right font-num bg-white border border-slate-300 rounded" /></label>
+            <label class="flex items-center gap-0.5"><span class="font-bold text-blue-600">S</span><input type="number" id="rateS" value="5.0" step="0.5" class="w-10 px-1 py-0.5 text-right font-num bg-white border border-slate-300 rounded text-slate-900" /></label>
+            <label class="flex items-center gap-0.5"><span class="font-bold text-green-600">A</span><input type="number" id="rateA" value="4.0" step="0.5" class="w-10 px-1 py-0.5 text-right font-num bg-white border border-slate-300 rounded text-slate-900" /></label>
+            <label class="flex items-center gap-0.5"><span class="font-bold text-gray-900">B</span><input type="number" id="rateB" value="3.0" step="0.5" class="w-10 px-1 py-0.5 text-right font-num bg-white border border-slate-300 rounded text-slate-900" /></label>
+            <label class="flex items-center gap-0.5"><span class="font-bold text-amber-600">C</span><input type="number" id="rateC" value="2.0" step="0.5" class="w-10 px-1 py-0.5 text-right font-num bg-white border border-slate-300 rounded text-slate-900" /></label>
+            <label class="flex items-center gap-0.5"><span class="font-bold text-red-600">D</span><input type="number" id="rateD" value="0.0" step="0.5" class="w-10 px-1 py-0.5 text-right font-num bg-white border border-slate-300 rounded text-slate-900" /></label>
             <button onclick="applyStep1GradeRates()" class="px-2 py-1 text-xs font-medium text-slate-800 bg-white hover:bg-slate-100 border border-slate-300 rounded transition-colors whitespace-nowrap">
               등급별 적용
             </button>
@@ -782,6 +788,13 @@
 
     // --- 3. 상태 관리 (연도별 데이터셋) ---
     const STANDARD_RANKS = ['사원', '주임', '대리', '과장', '차장', '부장', '조장', '반장', '직장', '실장', '이사'];
+    const GRADE_TEXT_COLOR_CLASS = {
+      S: 'text-blue-600',
+      A: 'text-green-600',
+      B: 'text-gray-900',
+      C: 'text-amber-600',
+      D: 'text-red-600'
+    };
 
     let appState = {
       currentYear: 2027,
@@ -1262,8 +1275,8 @@
             <td class="text-right font-num font-medium text-slate-800 px-1.5">${formatNumber(emp.currentMonthlyPay)}</td>
             <td class="text-right font-num text-slate-700 px-1.5">${formatNumber(emp.currentAnnualPay)}</td>
             <td class="px-0.5 ${isPromoted ? '' : 'bg-blue-50/30'}">
-              <select class="cell-select font-bold text-center" ${disabledAttr} onchange="updateEmpField(${emp.id}, 'grade', this.value)">
-                ${['S', 'A', 'B', 'C', 'D'].map(g => `<option value="${g}" ${emp.grade === g ? 'selected' : ''}>${g}</option>`).join('')}
+              <select class="cell-select font-bold text-center ${GRADE_TEXT_COLOR_CLASS[emp.grade] || 'text-gray-900'}" ${disabledAttr} onchange="updateEmpField(${emp.id}, 'grade', this.value)">
+                ${['S', 'A', 'B', 'C', 'D'].map(g => `<option value="${g}" class="font-bold bg-white ${GRADE_TEXT_COLOR_CLASS[g]}" ${emp.grade === g ? 'selected' : ''}>${g}</option>`).join('')}
               </select>
             </td>
             <td class="text-right font-num font-semibold px-1.5 ${emp.isManual ? 'text-amber-700' : 'text-blue-700'}">
