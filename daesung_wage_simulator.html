@@ -145,10 +145,9 @@
       <span id="headerYearStatus" class="text-xs text-slate-300 font-normal whitespace-nowrap">· 2027년 시뮬레이션 작성중</span>
     </div>
 
-    <nav class="hidden lg:flex items-center gap-5 text-xs text-slate-300">
-      <button onclick="resetToSample()" class="hover:text-white transition-colors whitespace-nowrap">샘플 데이터 초기화</button>
-      <button onclick="triggerExcelUpload()" class="hover:text-white transition-colors whitespace-nowrap">엑셀 불러오기(.xlsx)</button>
-      <button onclick="exportToExcel()" class="hover:text-white transition-colors whitespace-nowrap">결과 엑셀 다운로드(.xlsx)</button>
+    <nav class="hidden lg:flex items-center gap-6 text-xs font-medium text-slate-300">
+      <button onclick="triggerExcelUpload()" class="hover:text-white transition-colors whitespace-nowrap">엑셀 불러오기</button>
+      <button onclick="exportToExcel()" class="hover:text-white transition-colors whitespace-nowrap">결과 엑셀 다운로드</button>
       <button id="btnDbLoad" onclick="loadFromGoogleSheets()" class="hover:text-white transition-colors whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed">DB에서 연도 불러오기</button>
       <button id="btnNavEvalImport" onclick="importEvaluationGrades()" class="hover:text-white transition-colors whitespace-nowrap">2026년 인사평가 등급 불러오기</button>
       <button id="btnDbSave" onclick="postToGoogleSheets('saveYear')" class="hover:text-white transition-colors whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed">DB에 저장</button>
@@ -296,22 +295,22 @@
       <!-- Row 2: Step 1 (Bulk / Grade / Promoted Rate) & Step 2 (Unit Rounding / Truncation) -->
       <div class="grid grid-cols-1 xl:grid-cols-12 gap-2.5 items-stretch">
         <!-- Step 1: Rate Application -->
-        <div class="xl:col-span-8 flex flex-wrap items-center gap-x-2.5 gap-y-2 bg-slate-50 px-3 py-2 rounded border border-slate-200/80">
-          <span class="text-xs font-bold text-slate-800 whitespace-nowrap">Step 1. 1차 산정</span>
-          <div class="flex items-center gap-1">
+        <div class="xl:col-span-8 flex flex-wrap xl:flex-nowrap items-center gap-x-2 gap-y-1.5 bg-slate-50 px-2.5 py-2 rounded border border-slate-200/80">
+          <span class="text-xs font-bold text-slate-800 whitespace-nowrap shrink-0">Step 1. 1차 산정</span>
+          <div class="flex items-center gap-1 shrink-0">
             <label class="text-xs text-slate-600 whitespace-nowrap">일괄 인상률</label>
-            <input type="number" id="bulkRateInput" value="3.0" step="0.1" class="w-15 px-1.5 py-1 text-xs font-bold text-right font-num bg-white border border-slate-300 rounded focus:outline-none focus:border-blue-600" />
+            <input type="number" id="bulkRateInput" value="3.0" step="0.1" class="w-14 px-1.5 py-1 text-xs font-bold text-right font-num bg-white border border-slate-300 rounded focus:outline-none focus:border-blue-600" />
             <span class="text-xs text-slate-600">%</span>
             <button onclick="applyStep1BulkRate()" class="ml-0.5 px-2 py-1 text-xs font-semibold text-white bg-slate-800 hover:bg-slate-900 rounded transition-colors whitespace-nowrap">
               일괄 적용
             </button>
           </div>
 
-          <span class="text-slate-300 hidden sm:inline">|</span>
+          <span class="text-slate-300 hidden sm:inline shrink-0">|</span>
 
           <!-- Grade Differentiated Rate -->
-          <div class="flex flex-wrap items-center gap-1 text-[11px]">
-            <span class="font-semibold text-slate-700">등급별:</span>
+          <div class="flex items-center gap-1 text-[11px] shrink-0">
+            <span class="font-semibold text-slate-700 whitespace-nowrap">등급별:</span>
             <label class="flex items-center gap-0.5">S<input type="number" id="rateS" value="5.0" step="0.5" class="w-10 px-1 py-0.5 text-right font-num bg-white border border-slate-300 rounded" /></label>
             <label class="flex items-center gap-0.5">A<input type="number" id="rateA" value="4.0" step="0.5" class="w-10 px-1 py-0.5 text-right font-num bg-white border border-slate-300 rounded" /></label>
             <label class="flex items-center gap-0.5">B<input type="number" id="rateB" value="3.0" step="0.5" class="w-10 px-1 py-0.5 text-right font-num bg-white border border-slate-300 rounded" /></label>
@@ -320,17 +319,14 @@
             <button onclick="applyStep1GradeRates()" class="px-2 py-1 text-xs font-medium text-slate-800 bg-white hover:bg-slate-100 border border-slate-300 rounded transition-colors whitespace-nowrap">
               등급별 적용
             </button>
-            <button id="btnImportEvalGrades" onclick="importEvaluationGrades()" title="인사평가 시스템(dshr-evsystem)에서 직전 연도 최종 평가등급(S~D)을 불러와 매핑 및 1차/확정 기본급을 재계산합니다" class="px-2 py-1 text-xs font-semibold text-indigo-900 bg-indigo-50 hover:bg-indigo-100 border border-indigo-300 rounded transition-colors whitespace-nowrap">
-              2026년 인사평가 등급 불러오기
-            </button>
           </div>
 
-          <span class="text-slate-300 hidden sm:inline">|</span>
+          <span class="text-slate-300 hidden sm:inline shrink-0">|</span>
 
           <!-- Promoted Differentiated Rate -->
-          <div class="flex items-center gap-1 px-2 py-0.5 rounded bg-amber-50 border border-amber-300/80">
+          <div class="flex items-center gap-1 px-2 py-0.5 rounded bg-amber-50 border border-amber-300/80 shrink-0">
             <label class="text-xs font-semibold text-amber-900 whitespace-nowrap">승진자 일괄</label>
-            <input type="number" id="promotedBulkRateInput" value="5.0" step="0.1" oninput="handlePromotedRateInput(this.value)" class="w-14 px-1.5 py-0.5 text-xs font-bold text-right font-num bg-white border border-amber-300 rounded text-amber-950 focus:outline-none focus:border-amber-600" />
+            <input type="number" id="promotedBulkRateInput" value="5.0" step="0.1" oninput="handlePromotedRateInput(this.value)" class="w-13 px-1.5 py-0.5 text-xs font-bold text-right font-num bg-white border border-amber-300 rounded text-amber-950 focus:outline-none focus:border-amber-600" />
             <span class="text-xs text-amber-800">%</span>
             <button onclick="applyStep1PromotedRate()" class="ml-0.5 px-2 py-0.5 text-xs font-semibold text-amber-950 bg-amber-300 hover:bg-amber-400 border border-amber-400 rounded transition-colors whitespace-nowrap">
               승진자만 적용
@@ -612,8 +608,31 @@
       return `${y}-${m}-${d}`;
     }
 
+    function formatDateToKstYmd(dt) {
+      try {
+        const parts = new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'Asia/Seoul',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit'
+        }).formatToParts(dt);
+        const y = (parts.find(p => p.type === 'year') || {}).value;
+        const m = (parts.find(p => p.type === 'month') || {}).value;
+        const d = (parts.find(p => p.type === 'day') || {}).value;
+        if (y && m && d) return `${y}-${m}-${d}`;
+      } catch (e) {}
+      const kst = new Date(dt.getTime() + 9 * 60 * 60 * 1000);
+      const y = kst.getUTCFullYear();
+      const m = String(kst.getUTCMonth() + 1).padStart(2, '0');
+      const d = String(kst.getUTCDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
     function normalizeDateString(val) {
       if (val === null || val === undefined || val === '') return '';
+      if (val instanceof Date) {
+        return !isNaN(val.getTime()) ? formatDateToKstYmd(val) : '';
+      }
       if (typeof val === 'number' && val > 10000 && val < 90000) {
         const utcMs = Math.round((val - 25569) * 86400 * 1000);
         const dt = new Date(utcMs);
@@ -623,10 +642,32 @@
         return `${y}-${m}-${d}`;
       }
       const str = String(val).trim();
-      const digits = str.replace(/[^0-9]/g, '');
-      if (digits.length === 8) {
-        return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`;
+      if (!str) return '';
+
+      if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+        return str;
       }
+
+      const ymdMatch = str.match(/^(\d{4})\s*[./-]\s*(\d{1,2})\s*[./-]\s*(\d{1,2})\.?$/);
+      if (ymdMatch) {
+        const [, y, m, d] = ymdMatch;
+        return `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
+      }
+
+      if (/^\d{8}$/.test(str)) {
+        return `${str.slice(0, 4)}-${str.slice(4, 6)}-${str.slice(6, 8)}`;
+      }
+
+      const cleanedForParse = str.replace(/\s*\([^)]*\)\s*$/, '');
+      const parsed = new Date(cleanedForParse);
+      if (!isNaN(parsed.getTime())) {
+        return formatDateToKstYmd(parsed);
+      }
+      const parsedRaw = new Date(str);
+      if (!isNaN(parsedRaw.getTime())) {
+        return formatDateToKstYmd(parsedRaw);
+      }
+
       return str.replace(/[./]/g, '-').slice(0, 10);
     }
 
@@ -648,6 +689,8 @@
         const step1Salary = emp.baseSalary + raiseAmt;
         return {
           ...emp,
+          hireDate: normalizeDateString(emp.hireDate),
+          promoDate: normalizeDateString(emp.promoDate),
           step1Salary,
           confirmedSalary: step1Salary,
           isManual: false
@@ -746,6 +789,17 @@
         if (saved) {
           const parsed = JSON.parse(saved);
           if (parsed && parsed.years && Object.keys(parsed.years).length > 0) {
+            Object.keys(parsed.years).forEach(yKey => {
+              const ds = parsed.years[yKey];
+              if (ds && Array.isArray(ds.employees)) {
+                ds.employees = ds.employees.map(emp => ({
+                  ...emp,
+                  hireDate: normalizeDateString(emp.hireDate),
+                  promoDate: normalizeDateString(emp.promoDate),
+                  ...(emp.prevPromoDate !== undefined ? { prevPromoDate: normalizeDateString(emp.prevPromoDate) } : {})
+                }));
+              }
+            });
             appState = parsed;
           }
         }
@@ -1974,8 +2028,8 @@
       const rawJob = String(raw.jobType || '생산직').trim();
       const jobType = rawJob === '사무직' ? '사무직' : '생산직';
 
-      const hireDate = normalizeDateString(raw.hireDate);
-      const promoDate = normalizeDateString(raw.promoDate);
+      const hireDate = normalizeDateString(raw.hireDate ?? raw.hire_date ?? raw['최초입사일'] ?? raw['입사일']);
+      const promoDate = normalizeDateString(raw.promoDate ?? raw.promo_date ?? raw['최근승진일'] ?? raw['승진일']);
       const inferredPromoted = raw.isPromoted !== undefined
         ? Boolean(raw.isPromoted)
         : Boolean(targetYear && promoDate === `${targetYear}-01-01`);
@@ -1986,9 +2040,13 @@
         if (!isNaN(y)) serviceYears = Math.max(1, new Date().getFullYear() - y);
       }
 
+      const rawEmpNo = raw.emp_no ?? raw.empNo ?? raw.employee_no ?? '';
+      const empNo = rawEmpNo ? normalizeEmpNo(rawEmpNo) : undefined;
+
       return {
         id: Date.now() + idx + 1,
         no: Number(raw.no) || idx + 1,
+        ...(empNo ? { empNo } : {}),
         jobType,
         dept: String(raw.team ?? raw.dept ?? '').trim(),
         name: String(raw.name || '').trim(),
@@ -2017,8 +2075,8 @@
         position: emp.rank || '',
         team: emp.dept || '',
         jobType: emp.jobType || '생산직',
-        hireDate: emp.hireDate || '',
-        promoDate: emp.promoDate || '',
+        hireDate: normalizeDateString(emp.hireDate),
+        promoDate: normalizeDateString(emp.promoDate),
         baseSalary: calc.baseSalary,
         certAllowance: calc.qualAllowance,
         otherAllowance: calc.otherAllowance,
@@ -2162,7 +2220,7 @@
 
       const targetYear = Number(appState.currentYear);
       const targetEvalYear = targetYear - 1;
-      const btn = document.getElementById('btnImportEvalGrades');
+      const btn = document.getElementById('btnNavEvalImport');
       if (btn) {
         btn.disabled = true;
         btn.textContent = `${targetEvalYear}년 등급 조회 중...`;
