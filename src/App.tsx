@@ -30,6 +30,7 @@ export type JobType = '사무직' | '생산직';
 export interface EmployeeRow {
   id: number;
   no: number;
+  empNo?: string;
   jobType: JobType;
   dept: string;
   name: string;
@@ -93,6 +94,85 @@ export interface SimulatorState {
 
 const STORAGE_KEY = 'DAESUNG_WAGE_SIMULATOR_V1';
 const GAS_URL_KEY = 'DAESUNG_WAGE_GAS_URL';
+const EVAL_GAS_URL_KEY = 'DAESUNG_WAGE_EVAL_GAS_URL';
+
+function normalizeEmpNo(val: unknown): string {
+  if (val === null || val === undefined) return '';
+  const raw = String(val).trim();
+  if (!raw) return '';
+  const digitsOnly = raw.replace(/[^0-9]/g, '');
+  if (digitsOnly && digitsOnly === raw) {
+    return digitsOnly.padStart(6, '0');
+  }
+  return raw.padStart(6, '0');
+}
+
+function normalizeEvalGrade(val: unknown): GradeType | null {
+  if (val === null || val === undefined) return null;
+  const cleaned = String(val).trim().toUpperCase().replace(/등급|\s+/g, '');
+  if (['S', 'A', 'B', 'C', 'D'].includes(cleaned)) {
+    return cleaned as GradeType;
+  }
+  const firstChar = cleaned.charAt(0);
+  if (['S', 'A', 'B', 'C', 'D'].includes(firstChar) && cleaned.length <= 2) {
+    return firstChar as GradeType;
+  }
+  return null;
+}
+
+interface ParsedEvalPayload {
+  isOk: boolean;
+  annualEvaluations: Record<string, unknown>[];
+  employeeSnapshots: Record<string, unknown>[];
+}
+
+function extractEvalPayload(json: unknown): ParsedEvalPayload {
+  const obj = (json && typeof json === 'object' ? json : {}) as Record<string, unknown>;
+  const root =
+    obj.data && typeof obj.data === 'object' && !Array.isArray(obj.data)
+      ? (obj.data as Record<string, unknown>)
+      : obj;
+  const tables =
+    obj.tables && typeof obj.tables === 'object' ? (obj.tables as Record<string, unknown>) : {};
+  const sheets =
+    obj.sheets && typeof obj.sheets === 'object' ? (obj.sheets as Record<string, unknown>) : {};
+
+  const annualEvaluations = (
+    (Array.isArray(obj.annual_evaluations) && obj.annual_evaluations) ||
+    (Array.isArray(root.annual_evaluations) && root.annual_evaluations) ||
+    (Array.isArray(tables.annual_evaluations) && tables.annual_evaluations) ||
+    (Array.isArray(sheets.annual_evaluations) && sheets.annual_evaluations) ||
+    (Array.isArray(obj.annualEvaluations) && obj.annualEvaluations) ||
+    (Array.isArray(root.annualEvaluations) && root.annualEvaluations) ||
+    (Array.isArray(obj.evaluations) && obj.evaluations) ||
+    (Array.isArray(root.evaluations) && root.evaluations) ||
+    []
+  ) as Record<string, unknown>[];
+
+  const employeeSnapshots = (
+    (Array.isArray(obj.employee_snapshots) && obj.employee_snapshots) ||
+    (Array.isArray(root.employee_snapshots) && root.employee_snapshots) ||
+    (Array.isArray(tables.employee_snapshots) && tables.employee_snapshots) ||
+    (Array.isArray(sheets.employee_snapshots) && sheets.employee_snapshots) ||
+    (Array.isArray(obj.employeeSnapshots) && obj.employeeSnapshots) ||
+    (Array.isArray(root.employeeSnapshots) && root.employeeSnapshots) ||
+    (Array.isArray(obj.employees) && obj.employees) ||
+    (Array.isArray(root.employees) && root.employees) ||
+    []
+  ) as Record<string, unknown>[];
+
+  const isOk = Boolean(
+    obj.ok === true ||
+      obj.status === 'success' ||
+      root.ok === true ||
+      Array.isArray(obj.annual_evaluations) ||
+      Array.isArray(root.annual_evaluations) ||
+      Array.isArray(tables.annual_evaluations) ||
+      Array.isArray(sheets.annual_evaluations)
+  );
+
+  return { isOk, annualEvaluations, employeeSnapshots };
+}
 
 function getTodayDateString(): string {
   const now = new Date();
@@ -254,9 +334,13 @@ function mapDbEmployeeToLocal(raw: Record<string, unknown>, idx: number, targetY
     }
   }
 
+  const rawEmpNo = raw.emp_no ?? raw.empNo ?? raw.employee_no ?? '';
+  const empNo = rawEmpNo ? normalizeEmpNo(rawEmpNo) : undefined;
+
   return {
     id: Date.now() + idx + 1,
     no: Number(raw.no) || idx + 1,
+    ...(empNo ? { empNo } : {}),
     jobType,
     dept: String(raw.team ?? raw.dept ?? '').trim(),
     name: String(raw.name || '').trim(),
@@ -330,6 +414,10 @@ export default function App() {
 
   const [gasUrl, setGasUrl] = useState<string>(() => localStorage.getItem(GAS_URL_KEY) || '');
   const [gasUrlDraft, setGasUrlDraft] = useState<string>(() => localStorage.getItem(GAS_URL_KEY) || '');
+  const [evalGasUrl, setEvalGasUrl] = useState<string>(() => localStorage.getItem(EVAL_GAS_URL_KEY) || '');
+  const [evalGasUrlDraft, setEvalGasUrlDraft] = useState<string>(() => localStorage.getItem(EVAL_GAS_URL_KEY) || '');
+  const [isTestingEvalUrl, setIsTestingEvalUrl] = useState<boolean>(false);
+  const [isLoadingEvalGrades, setIsLoadingEvalGrades] = useState<boolean>(false);
   const [dbYearsMeta, setDbYearsMeta] = useState<Record<number, DbYearMeta>>({});
   const [isDbModalOpen, setIsDbModalOpen] = useState(false);
   const [copiedScript, setCopiedScript] = useState(false);
@@ -407,7 +495,7 @@ export default function App() {
     }, 220);
   };
 
-  const showNotice = (message: string, type: 'info' | 'success' | 'error' = 'info') => {
+  const showNotice = (message: string, type: 'info' | 'success' | 'error' = 'info', durationMs = 2500) => {
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     if (toastCleanupRef.current) window.clearTimeout(toastCleanupRef.current);
     setToast({ message, type, visible: true });
@@ -416,7 +504,7 @@ export default function App() {
       toastCleanupRef.current = window.setTimeout(() => {
         setToast(null);
       }, 220);
-    }, 2500);
+    }, durationMs);
   };
 
   const currentYearData: YearDataset = state.years[state.currentYear] || Object.values(state.years)[0];
@@ -1058,6 +1146,9 @@ export default function App() {
         };
 
         const colNo = findCol(['NO', '번호', '연번'], 0);
+        const colEmpNo = headerRow.findIndex(
+          h => h.includes('사번') || h.toLowerCase().includes('emp_no') || h.toLowerCase().includes('empno')
+        );
         const colJob = findCol(['직종', '구분'], 1);
         const colDept = findCol(['부서', '팀명', '소속'], 2);
         const colName = findCol(['성명', '이름'], 3);
@@ -1125,10 +1216,12 @@ export default function App() {
 
           const parsedHireDate = normalizeDateString(row[colHire]);
           const parsedPromoDate = colPromo !== -1 ? normalizeDateString(row[colPromo]) : '';
+          const parsedEmpNo = colEmpNo !== -1 && row[colEmpNo] ? normalizeEmpNo(row[colEmpNo]) : undefined;
 
           imported.push({
             id: Date.now() + r,
             no: imported.length + 1,
+            ...(parsedEmpNo ? { empNo: parsedEmpNo } : {}),
             jobType,
             dept: String(row[colDept] || '생산1팀').trim(),
             name: nameVal,
@@ -1280,15 +1373,300 @@ export default function App() {
     if (trimmed) {
       localStorage.setItem(GAS_URL_KEY, trimmed);
       setGasUrl(trimmed);
-      showNotice('Google Apps Script 웹 앱 URL이 저장되었습니다. 상단 DB 연동 버튼이 활성화되었습니다.', 'success');
       fetchDbYearsList(trimmed, true);
     } else {
       localStorage.removeItem(GAS_URL_KEY);
       setGasUrl('');
       setDbYearsMeta({});
-      showNotice('Google Sheets DB 연동 URL이 해제되었습니다.', 'info');
     }
+
+    const trimmedEvalUrl = evalGasUrlDraft.trim();
+    if (trimmedEvalUrl) {
+      localStorage.setItem(EVAL_GAS_URL_KEY, trimmedEvalUrl);
+      setEvalGasUrl(trimmedEvalUrl);
+    } else {
+      localStorage.removeItem(EVAL_GAS_URL_KEY);
+      setEvalGasUrl('');
+    }
+
+    showNotice('DB 연동 설정이 브라우저에 저장되었습니다.', 'success');
     setIsDbModalOpen(false);
+  };
+
+  // --- HR Evaluation System (dshr-evsystem) Integration ---
+  const handleTestAndSaveEvalDb = async () => {
+    const trimmedUrl = evalGasUrlDraft.trim();
+    const parsedYear = baseYear; // targetYear - 1 자동 연동
+    if (!trimmedUrl) {
+      showNotice('인사평가 Apps Script 웹 앱 URL을 입력해주세요.', 'error');
+      return;
+    }
+
+    localStorage.setItem(EVAL_GAS_URL_KEY, trimmedUrl);
+    setEvalGasUrl(trimmedUrl);
+
+    setIsTestingEvalUrl(true);
+    try {
+      showNotice('인사평가 DB 웹 앱 연결을 테스트하는 중...', 'info');
+      const res = await fetch(trimmedUrl);
+      const json = await res.json();
+      const { isOk, annualEvaluations, employeeSnapshots } = extractEvalPayload(json);
+
+      if (!isOk) {
+        showNotice('인사평가 웹 앱 응답에서 ok: true 또는 annual_evaluations 데이터를 확인하지 못했습니다.', 'error', 3500);
+        return;
+      }
+
+      const yearMatchedCount = annualEvaluations.filter(row => {
+        const y = Number(String(row.eval_year ?? row.evalYear ?? row.year ?? row.snapshot_year ?? '').replace(/[^0-9]/g, ''));
+        return y === parsedYear;
+      }).length;
+
+      showNotice(
+        `인사평가 DB 연결 성공 및 저장 완료! (ok: true · annual_evaluations 전체 ${annualEvaluations.length}건 중 ${parsedYear}년 평가 ${yearMatchedCount}건, snapshots ${employeeSnapshots.length}건 수신)`,
+        'success',
+        3500
+      );
+    } catch (err) {
+      console.error('Evaluation DB connection test failed:', err);
+      showNotice(
+        '인사평가 DB 연결 테스트에 실패했습니다. 웹 앱 URL과 배포 권한(모든 사용자)을 확인해주세요. (URL은 로컬에 저장됨)',
+        'error',
+        3500
+      );
+    } finally {
+      setIsTestingEvalUrl(false);
+    }
+  };
+
+  const handleImportEvaluationGrades = async () => {
+    if (isLocked) {
+      showNotice('확정된 연도는 수정할 수 없습니다. 우측 [확정 해제] 버튼을 눌러 잠금을 해제하세요.', 'error');
+      return;
+    }
+    const targetEvalUrl = evalGasUrl.trim();
+    if (!targetEvalUrl) {
+      setGasUrlDraft(gasUrl);
+      setEvalGasUrlDraft(evalGasUrl);
+      setIsDbModalOpen(true);
+      showNotice('먼저 [DB 설정] 모달 하단에서 인사평가 Apps Script 웹 앱 URL을 설정해주세요.', 'info');
+      return;
+    }
+
+    const targetEvalYear = baseYear; // 직전 연도 (targetYear - 1) 자동 조회
+    setIsLoadingEvalGrades(true);
+    try {
+      showNotice(`인사평가 시스템에서 ${targetEvalYear}년 평가등급 데이터를 불러오는 중...`, 'info');
+      const res = await fetch(targetEvalUrl);
+      const json = await res.json();
+      const { isOk, annualEvaluations, employeeSnapshots } = extractEvalPayload(json);
+
+      if (!isOk && annualEvaluations.length === 0) {
+        showNotice('인사평가 시스템에서 유효한 annual_evaluations 데이터를 받지 못했습니다.', 'error');
+        return;
+      }
+
+      // 1. Index employee_snapshots by normalized 6-digit emp_no (filtering by snapshot_year == targetEvalYear first, with fallback)
+      const snapshotByYearEmpNo = new Map<string, Record<string, unknown>>();
+      const snapshotFallbackByEmpNo = new Map<string, Record<string, unknown>>();
+
+      employeeSnapshots.forEach(snap => {
+        const normNo = normalizeEmpNo(
+          snap.emp_no ?? snap.empNo ?? snap.employee_no ?? snap.employee_id ?? snap.emp_id
+        );
+        if (!normNo) return;
+        snapshotFallbackByEmpNo.set(normNo, snap);
+        const snapYear = Number(
+          String(snap.snapshot_year ?? snap.snapshotYear ?? snap.eval_year ?? snap.evalYear ?? snap.year ?? '').replace(
+            /[^0-9]/g,
+            ''
+          )
+        );
+        if (snapYear === targetEvalYear) {
+          snapshotByYearEmpNo.set(normNo, snap);
+        }
+      });
+
+      // 2. Filter annual_evaluations by eval_year (or snapshot_year) == targetEvalYear
+      const hasYearField = annualEvaluations.some(
+        r =>
+          r.eval_year !== undefined ||
+          r.evalYear !== undefined ||
+          r.year !== undefined ||
+          r.snapshot_year !== undefined
+      );
+      const filteredEvals = hasYearField
+        ? annualEvaluations.filter(r => {
+            const y = Number(
+              String(r.eval_year ?? r.evalYear ?? r.year ?? r.snapshot_year ?? '').replace(/[^0-9]/g, '')
+            );
+            return y === targetEvalYear;
+          })
+        : annualEvaluations;
+
+      if (filteredEvals.length === 0) {
+        showNotice(`조회 평가연도(${targetEvalYear}년)에 해당하는 인사평가(annual_evaluations) 데이터가 없습니다.`, 'error', 3500);
+        return;
+      }
+
+      interface EnrichedEvalRecord {
+        empNo: string;
+        name: string;
+        dept: string;
+        hireDate: string;
+        grade: GradeType;
+      }
+
+      const evalByEmpNo = new Map<string, EnrichedEvalRecord>();
+      const evalByName = new Map<string, EnrichedEvalRecord[]>();
+
+      filteredEvals.forEach(row => {
+        const normNo = normalizeEmpNo(
+          row.emp_no ?? row.empNo ?? row.employee_no ?? row.employee_id ?? row.emp_id
+        );
+        const snap = (normNo && (snapshotByYearEmpNo.get(normNo) || snapshotFallbackByEmpNo.get(normNo))) || {};
+        const rawGrade = row.final_grade ?? row.finalGrade ?? row.grade ?? snap.final_grade ?? snap.grade;
+        const grade = normalizeEvalGrade(rawGrade);
+        if (!grade) return;
+
+        const name = String(
+          row.name ??
+            row.emp_name ??
+            row.employee_name ??
+            row.empName ??
+            snap.name ??
+            snap.emp_name ??
+            snap.employee_name ??
+            snap.empName ??
+            ''
+        ).trim();
+
+        const dept = String(
+          row.dept ??
+            row.team ??
+            row.department ??
+            row.dept_name ??
+            snap.dept ??
+            snap.team ??
+            snap.department ??
+            snap.dept_name ??
+            ''
+        ).trim();
+
+        const hireDate = normalizeDateString(
+          row.hire_date ?? row.hireDate ?? snap.hire_date ?? snap.hireDate ?? ''
+        );
+
+        const record: EnrichedEvalRecord = {
+          empNo: normNo,
+          name,
+          dept,
+          hireDate,
+          grade
+        };
+
+        if (normNo) {
+          evalByEmpNo.set(normNo, record);
+        }
+        if (name) {
+          const existing = evalByName.get(name) || [];
+          existing.push(record);
+          evalByName.set(name, existing);
+        }
+      });
+
+      // 3. Match simulator employees (1순위: 6자리 사번 emp_no, 2순위: 성명 + 동명이인 부서/입사일 구분)
+      const rates = currentYearData.gradeRates;
+      let matchedCount = 0;
+      const unmatchedNames: string[] = [];
+      const updatedEmployees: EmployeeRow[] = currentYearData.employees.map(emp => {
+        let matched: EnrichedEvalRecord | undefined;
+
+        // 1순위: 사번(emp_no, 6자리 정규화) 매칭
+        if (emp.empNo) {
+          const normEmpNo = normalizeEmpNo(emp.empNo);
+          if (normEmpNo && evalByEmpNo.has(normEmpNo)) {
+            matched = evalByEmpNo.get(normEmpNo);
+          }
+        }
+
+        // 2순위: 성명 매칭 (동명이인 시 팀명/최초입사일 일치 우선)
+        if (!matched) {
+          const cleanName = emp.name.trim();
+          const candidates = evalByName.get(cleanName) || [];
+          if (candidates.length === 1) {
+            matched = candidates[0];
+          } else if (candidates.length > 1) {
+            const empHire = normalizeDateString(emp.hireDate);
+            const empDept = (emp.dept || '').replace(/\s+/g, '');
+            const scored = [...candidates].sort((a, b) => {
+              const scoreCandidate = (c: EnrichedEvalRecord) => {
+                let s = 0;
+                if (empHire && c.hireDate && empHire === c.hireDate) s += 4;
+                const cDept = (c.dept || '').replace(/\s+/g, '');
+                if (empDept && cDept) {
+                  if (empDept === cDept) s += 2;
+                  else if (empDept.includes(cDept) || cDept.includes(empDept)) s += 1;
+                }
+                return s;
+              };
+              return scoreCandidate(b) - scoreCandidate(a);
+            });
+            matched = scored[0];
+          }
+        }
+
+        if (!matched) {
+          unmatchedNames.push(emp.name);
+          return emp;
+        }
+
+        matchedCount++;
+        const nextGrade = matched.grade;
+        const r = rates[nextGrade] ?? rates.B;
+        const raiseAmt = Math.floor(emp.baseSalary * (r / 100));
+        const step1Salary = emp.baseSalary + raiseAmt;
+
+        return {
+          ...emp,
+          ...(matched.empNo ? { empNo: matched.empNo } : {}),
+          grade: nextGrade,
+          rate: r,
+          step1Salary,
+          confirmedSalary: step1Salary,
+          isManual: false
+        };
+      });
+
+      updateCurrentYearDataset(ds => ({
+        ...ds,
+        employees: updatedEmployees
+      }));
+
+      const totalCount = currentYearData.employees.length;
+      const unmatchedCount = unmatchedNames.length;
+      if (unmatchedCount === 0) {
+        showNotice(
+          `${targetEvalYear}년 인사평가 등급 불러오기 완료: 총 ${totalCount}명 중 ${matchedCount}명 매칭됨 (미매칭 0명)`,
+          'success',
+          3500
+        );
+      } else {
+        const preview =
+          unmatchedNames.slice(0, 6).join(', ') +
+          (unmatchedCount > 6 ? ` 외 ${unmatchedCount - 6}명` : '');
+        showNotice(
+          `${targetEvalYear}년 인사평가 등급 불러오기 완료: 총 ${totalCount}명 중 ${matchedCount}명 매칭됨 (미매칭 ${unmatchedCount}명: ${preview})`,
+          matchedCount > 0 ? 'success' : 'error',
+          4200
+        );
+      }
+    } catch (err) {
+      console.error('Failed to import evaluation grades:', err);
+      showNotice('인사평가 등급 불러오기에 실패했습니다. [DB 설정]에서 인사평가 웹 앱 URL을 확인해주세요.', 'error', 3500);
+    } finally {
+      setIsLoadingEvalGrades(false);
+    }
   };
 
   const loadYearFromGoogleSheets = async (yearToLoad?: number) => {
@@ -1441,6 +1819,13 @@ export default function App() {
             DB에서 연도 불러오기
           </button>
           <button
+            onClick={handleImportEvaluationGrades}
+            disabled={isLoadingEvalGrades}
+            className="hover:text-white transition-colors whitespace-nowrap shrink-0 disabled:opacity-40 cursor-pointer"
+          >
+            {baseYear}년 인사평가 등급 불러오기
+          </button>
+          <button
             onClick={() => postToGoogleSheets('saveYear', currentYearData)}
             disabled={!gasUrl}
             className="hover:text-white transition-colors whitespace-nowrap shrink-0 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
@@ -1453,11 +1838,12 @@ export default function App() {
           <button
             onClick={() => {
               setGasUrlDraft(gasUrl);
+              setEvalGasUrlDraft(evalGasUrl);
               setIsDbModalOpen(true);
             }}
             className="px-3.5 py-1.5 text-xs font-medium bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            DB 설정 {gasUrl ? '· 연결됨' : ''}
+            DB 설정 {gasUrl || evalGasUrl ? '· 연결됨' : ''}
           </button>
         </div>
       </header>
@@ -1843,6 +2229,15 @@ export default function App() {
                   className="px-2 py-1 text-xs font-medium text-slate-800 bg-white hover:bg-slate-100 border border-slate-300 rounded transition-colors whitespace-nowrap disabled:opacity-40 cursor-pointer"
                 >
                   등급별 적용
+                </button>
+                <button
+                  onClick={handleImportEvaluationGrades}
+                  disabled={isLocked || isLoadingEvalGrades}
+                  title={`인사평가 시스템(dshr-evsystem)에서 직전 연도인 ${baseYear}년 최종 평가등급(S~D)을 불러와 매핑 및 1차/확정 기본급을 재계산합니다`}
+                  className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold text-indigo-900 bg-indigo-50 hover:bg-indigo-100 border border-indigo-300 rounded transition-colors whitespace-nowrap disabled:opacity-40 cursor-pointer"
+                >
+                  <Database className="w-3 h-3 text-indigo-700" />
+                  <span>{isLoadingEvalGrades ? `${baseYear}년 등급 조회 중...` : `${baseYear}년 인사평가 등급 불러오기`}</span>
                 </button>
               </div>
 
@@ -2546,9 +2941,65 @@ export default function App() {
                     <span>{copiedScript ? '복사됨' : '스크립트 복사'}</span>
                   </button>
                 </div>
-                <pre className="text-[10.5px] font-num bg-slate-900 text-slate-200 p-2.5 rounded overflow-x-auto max-h-44 leading-relaxed">
+                <pre className="text-[10.5px] font-num bg-slate-900 text-slate-200 p-2.5 rounded overflow-x-auto max-h-36 leading-relaxed">
                   {GAS_SCRIPT_SAMPLE}
                 </pre>
+              </div>
+
+              {/* HR Evaluation System (dshr-evsystem) Section */}
+              <div className="pt-3 border-t border-slate-200 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-bold text-indigo-950 flex items-center gap-1.5">
+                    <Award className="w-3.5 h-3.5 text-indigo-700" />
+                    <span>인사평가 DB 연동 (Google Sheets / Apps Script)</span>
+                  </h3>
+                  <span className="text-[11px] font-semibold text-indigo-800 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded font-num">
+                    현재 적용연도({targetYear}년) 기준 → {baseYear}년 인사평가 결과 자동 조회
+                  </span>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-800 mb-1">
+                    인사평가 Apps Script 웹 앱 URL
+                  </label>
+                  <input
+                    type="url"
+                    value={evalGasUrlDraft}
+                    onChange={e => setEvalGasUrlDraft(e.target.value)}
+                    placeholder="https://script.google.com/macros/s/.../exec"
+                    className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded focus:outline-none focus:border-indigo-600 font-num"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                  <p className="text-[11px] text-slate-500">
+                    모든 웹 앱 URL은 코드에 하드코딩되지 않고 브라우저(<code className="font-num">localStorage</code>)에만 안전하게 저장됩니다.
+                  </p>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {evalGasUrl && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEvalGasUrlDraft('');
+                          localStorage.removeItem(EVAL_GAS_URL_KEY);
+                          setEvalGasUrl('');
+                          showNotice('인사평가 DB 연동 URL이 해제되었습니다.', 'info');
+                        }}
+                        className="px-2.5 py-1 text-[11px] text-red-600 hover:bg-red-50 rounded cursor-pointer whitespace-nowrap"
+                      >
+                        평가 연동 해제
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={isTestingEvalUrl}
+                      onClick={handleTestAndSaveEvalDb}
+                      className="px-3 py-1.5 text-xs font-semibold text-indigo-950 bg-indigo-100 hover:bg-indigo-200 border border-indigo-300 rounded transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
+                    >
+                      {isTestingEvalUrl ? '연결 테스트 중...' : '연결 테스트 및 저장'}
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
 
