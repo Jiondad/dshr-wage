@@ -164,6 +164,9 @@
     </nav>
 
     <div class="flex items-center gap-2 shrink-0">
+      <button id="btnLockSession" onclick="lockSession()" title="현재 세션 잠금 (다시 PIN 번호 입력 필요)" class="hidden px-2.5 py-1.5 text-xs font-medium bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded transition-colors whitespace-nowrap">
+        🔒 화면 잠금
+      </button>
       <button id="btnHeaderDbSetting" onclick="openDbModal()" class="px-3 py-1.5 text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 rounded transition-colors whitespace-nowrap">
         DB 설정
       </button>
@@ -173,7 +176,7 @@
   <input type="file" id="excelFileInput" accept=".xlsx,.xls" class="hidden" onchange="handleExcelUpload(event)" />
 
   <!-- Main Workspace -->
-  <main class="flex-1 px-4 py-3 max-w-[1920px] w-full mx-auto space-y-3">
+  <main id="mainWorkspace" class="flex-1 px-4 py-3 max-w-[1920px] w-full mx-auto space-y-3">
     <!-- Summary KPI Strip (6 Cards) -->
     <section class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5">
       <div class="bg-white border border-slate-200 rounded px-3.5 py-2.5">
@@ -551,6 +554,86 @@
     </div>
   </div>
 
+  <!-- Admin PIN Verification Lock Modal (Public Repo Security) -->
+  <div id="pinLockModal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm hidden items-center justify-center z-[100] p-4">
+    <div class="bg-white border border-slate-200 rounded-xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+      <div class="flex items-start justify-between border-b border-slate-200 pb-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="text-base">🔐</span>
+            <h2 class="text-sm font-bold text-slate-900">관리자 접근 비밀번호(PIN) 확인</h2>
+          </div>
+          <p class="mt-1 text-[11px] text-slate-500">
+            대성스틸 임금인상 시뮬레이터는 인가된 관리자만 열람·편집할 수 있습니다.
+          </p>
+        </div>
+        <span id="pinDbStatusBadge" class="text-[10px] font-semibold px-2 py-0.5 rounded border whitespace-nowrap bg-amber-50 text-amber-800 border-amber-200">
+          DB URL 미설정
+        </span>
+      </div>
+
+      <form onsubmit="verifyPinSubmit(event)" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-semibold text-slate-800 mb-1.5">
+            관리자 접근 PIN (비밀번호)
+          </label>
+          <input
+            type="password"
+            id="pinPasswordInput"
+            placeholder="Google 시트(설정 탭)에 등록된 PIN 번호 입력"
+            autocomplete="current-password"
+            class="w-full px-3.5 py-2.5 text-sm font-bold tracking-widest text-center border border-slate-300 rounded-lg focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100 font-num"
+          />
+          <p id="pinErrorMsg" class="hidden mt-1.5 text-[11px] font-medium text-red-600"></p>
+        </div>
+
+        <div id="pinCustomUrlToggleWrap" class="hidden text-right">
+          <button type="button" onclick="togglePinUrlInput()" class="text-[11px] text-slate-500 hover:text-slate-800 underline">
+            다른 DB 웹 앱 URL 직접 지정하기
+          </button>
+        </div>
+
+        <div id="pinCustomUrlBox" class="pt-2 border-t border-slate-100 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <label class="block text-[11px] font-semibold text-slate-700">
+              임금인상 시뮬레이터 Apps Script 웹 앱 URL
+            </label>
+            <button type="button" id="pinCustomUrlCloseBtn" onclick="togglePinUrlInput(false)" class="hidden text-[11px] text-slate-400 hover:text-slate-600">
+              닫기
+            </button>
+          </div>
+          <input
+            type="url"
+            id="pinCustomUrlInput"
+            placeholder="https://script.google.com/macros/s/.../exec"
+            class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded focus:outline-none focus:border-blue-600 font-num"
+          />
+          <p class="text-[10.5px] text-slate-400 leading-snug">
+            코드 상단 <code class="font-num text-slate-600">DEFAULT_WAGE_DB_URL</code> 상수에 기본 URL을 입력해 두면 다른 PC에서도 별도 URL 입력 없이 즉시 연결됩니다.
+          </p>
+        </div>
+
+        <div class="pt-1 flex flex-col gap-2">
+          <button
+            type="submit"
+            id="btnVerifyPinSubmit"
+            class="w-full py-2.5 px-4 text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 disabled:bg-slate-400 rounded-lg transition-colors shadow-sm"
+          >
+            PIN 확인 및 시뮬레이터 잠금 해제
+          </button>
+          <button
+            type="button"
+            id="btnPinLocalSampleMode"
+            onclick="enterLocalSampleMode()"
+            class="w-full py-1.5 px-3 text-[11px] font-medium text-slate-500 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
+          >
+            DB 연동 없이 로컬 샘플 모드로 열기 (현재 탭 세션)
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Floating Toast Notification (Fixed bottom-right, zero layout shift) -->
   <div id="floatingToast" role="status" aria-live="polite" class="max-w-md px-4 py-2.5 rounded-lg border shadow-xl flex items-center gap-2.5 text-xs font-medium bg-slate-900 text-slate-50 border-slate-700">
     <span id="toastIcon" class="shrink-0 text-sm"></span>
@@ -559,10 +642,37 @@
   </div>
 
   <script>
+    // ============================================================================
+    // [기본 DB 웹 앱 URL 설정 영역]
+    // 다른 PC나 자리에서 접속할 때마다 [DB 설정]을 다시 입력하지 않도록
+    // 배포된 Google Apps Script 웹 앱 URL(https://script.google.com/macros/s/.../exec)을
+    // 아래 두 상수에 직접 입력해 두면 접속 즉시 자동으로 연결됩니다.
+    // (우선순위: 브라우저 localStorage에 직접 저장한 URL → 아래 DEFAULT 상수 URL)
+    // ============================================================================
+    const DEFAULT_WAGE_DB_URL = ""; // 임금인상 시뮬레이터 DB 웹 앱 URL 입력
+    const DEFAULT_EVAL_DB_URL = ""; // 인사평가 시스템(dshr-evsystem) DB 웹 앱 URL 입력
+
     // --- 1. 상수 및 기본 샘플 데이터 (10명) ---
     const STORAGE_KEY = 'DAESUNG_WAGE_SIMULATOR_V1';
     const GAS_URL_KEY = 'DAESUNG_WAGE_GAS_URL';
     const EVAL_GAS_URL_KEY = 'DAESUNG_WAGE_EVAL_GAS_URL';
+    const PIN_VERIFIED_SESSION_KEY = 'DAESUNG_WAGE_PIN_VERIFIED';
+
+    function getEffectiveWageDbUrl() {
+      try {
+        const saved = (localStorage.getItem(GAS_URL_KEY) || '').trim();
+        if (saved) return saved;
+      } catch (e) {}
+      return DEFAULT_WAGE_DB_URL.trim();
+    }
+
+    function getEffectiveEvalDbUrl() {
+      try {
+        const saved = (localStorage.getItem(EVAL_GAS_URL_KEY) || '').trim();
+        if (saved) return saved;
+      } catch (e) {}
+      return DEFAULT_EVAL_DB_URL.trim();
+    }
 
     function normalizeEmpNo(val) {
       if (val === null || val === undefined) return '';
@@ -929,7 +1039,7 @@
         pendingCreateYear = null;
         renderYearPickerGrid();
         popover.classList.remove('hidden');
-        if (localStorage.getItem(GAS_URL_KEY)) {
+        if (getEffectiveWageDbUrl()) {
           fetchDbYearsList(true);
         }
       } else {
@@ -959,7 +1069,7 @@
         closeYearPicker();
         syncYearUI();
         showToast(`${year}년 임금 시뮬레이션 데이터로 전환했습니다.`, 'info');
-      } else if (localStorage.getItem(GAS_URL_KEY) && dbYearsMeta[year]) {
+      } else if (getEffectiveWageDbUrl() && dbYearsMeta[year]) {
         closeYearPicker();
         await loadFromGoogleSheets(year);
       } else {
@@ -1697,7 +1807,7 @@
       saveStateToStorage();
       syncYearUI();
 
-      const gasUrl = localStorage.getItem(GAS_URL_KEY);
+      const gasUrl = getEffectiveWageDbUrl();
       if (gasUrl) {
         await postToGoogleSheets('saveYear', yData, false);
       } else {
@@ -1772,7 +1882,7 @@
       saveStateToStorage();
       syncYearUI();
 
-      const gasUrl = localStorage.getItem(GAS_URL_KEY);
+      const gasUrl = getEffectiveWageDbUrl();
       if (gasUrl) {
         await postToGoogleSheets('confirmAndRollover', yData, true, nextDataset);
       }
@@ -1785,7 +1895,7 @@
       yData.locked = false;
       saveStateToStorage();
       syncYearUI();
-      const gasUrl = localStorage.getItem(GAS_URL_KEY);
+      const gasUrl = getEffectiveWageDbUrl();
       if (gasUrl) {
         await postToGoogleSheets('unlockYear', yData, false);
       }
@@ -2211,10 +2321,10 @@
     }
 
     function syncGasButtons() {
-      const url = localStorage.getItem(GAS_URL_KEY) || '';
-      const evalUrl = localStorage.getItem(EVAL_GAS_URL_KEY) || '';
+      const url = getEffectiveWageDbUrl();
+      const evalUrl = getEffectiveEvalDbUrl();
       document.getElementById('btnDbLoad').disabled = !url;
-      document.getElementById('btnDbSave').disabled = !url;
+      document.getElementById('btnDbSave').disabled = !url || Boolean(getCurrentYearData()?.locked);
       document.getElementById('gasUrlInput').value = url;
       const evalInput = document.getElementById('evalGasUrlInput');
       if (evalInput) evalInput.value = evalUrl;
@@ -2250,7 +2360,11 @@
         fetchDbYearsList(true);
       } else {
         localStorage.removeItem(GAS_URL_KEY);
-        dbYearsMeta = {};
+        if (!DEFAULT_WAGE_DB_URL.trim()) {
+          dbYearsMeta = {};
+        } else {
+          fetchDbYearsList(true);
+        }
       }
       const evalInput = document.getElementById('evalGasUrlInput');
       if (evalInput) {
@@ -2262,24 +2376,38 @@
         }
       }
       syncGasButtons();
+      syncPinLockUI();
       closeDbModal();
       showToast('DB 연동 URL 설정이 브라우저에 저장되었습니다.', 'success');
     }
 
     function clearGasUrl() {
       localStorage.removeItem(GAS_URL_KEY);
-      document.getElementById('gasUrlInput').value = '';
-      dbYearsMeta = {};
+      const fallbackUrl = DEFAULT_WAGE_DB_URL.trim();
+      document.getElementById('gasUrlInput').value = fallbackUrl;
+      if (!fallbackUrl) dbYearsMeta = {};
       syncGasButtons();
-      showToast('임금 시뮬레이터 Google Sheets DB 연동이 해제되었습니다.', 'info');
+      syncPinLockUI();
+      showToast(
+        fallbackUrl
+          ? '사용자 지정 URL이 초기화되어 코드에 내장된 기본 임금 DB URL이 적용됩니다.'
+          : '임금 시뮬레이터 Google Sheets DB 연동이 해제되었습니다.',
+        'info'
+      );
     }
 
     function clearEvalGasUrl() {
       localStorage.removeItem(EVAL_GAS_URL_KEY);
+      const fallbackEvalUrl = DEFAULT_EVAL_DB_URL.trim();
       const evalInput = document.getElementById('evalGasUrlInput');
-      if (evalInput) evalInput.value = '';
+      if (evalInput) evalInput.value = fallbackEvalUrl;
       syncGasButtons();
-      showToast('인사평가 DB 연동 URL이 해제되었습니다.', 'info');
+      showToast(
+        fallbackEvalUrl
+          ? '사용자 지정 URL이 초기화되어 코드에 내장된 기본 인사평가 DB URL이 적용됩니다.'
+          : '인사평가 DB 연동 URL이 해제되었습니다.',
+        'info'
+      );
     }
 
     async function testAndSaveEvalGasUrl() {
@@ -2331,9 +2459,9 @@
     async function importEvaluationGrades() {
       const yData = getCurrentYearData();
       if (yData.locked) {
-        return showToast('확정된 연도는 수정할 수 없습니다. 우측 [확정 해제] 버튼을 눌러 잠금을 해제하세요.', 'error');
+        return showToast('확정된 연도는 수정할 수 없습니다. 우측 [확정 잠금 해제] 버튼을 눌러 잠금을 해제하세요.', 'error');
       }
-      const evalUrl = (localStorage.getItem(EVAL_GAS_URL_KEY) || '').trim();
+      const evalUrl = getEffectiveEvalDbUrl();
       if (!evalUrl) {
         openDbModal();
         return showToast('먼저 [DB 설정] 모달 하단에서 인사평가 Apps Script 웹 앱 URL을 설정해주세요.', 'info');
@@ -2501,7 +2629,7 @@
     }
 
     async function fetchDbYearsList(silent = false) {
-      const url = localStorage.getItem(GAS_URL_KEY);
+      const url = getEffectiveWageDbUrl();
       if (!url) return;
       try {
         const res = await fetch(buildGasUrl(url, { action: 'listYears' }));
@@ -2532,17 +2660,22 @@
       }
     }
 
-    async function loadFromGoogleSheets(yearToLoad) {
-      const url = localStorage.getItem(GAS_URL_KEY);
+    async function loadFromGoogleSheets(yearToLoad, silentIfMissing = false) {
+      const url = getEffectiveWageDbUrl();
       if (!url) return openDbModal();
       const selectedYear = yearToLoad !== undefined ? Number(yearToLoad) : Number(appState.currentYear);
       try {
-        showToast(`${selectedYear}년 데이터를 Google Sheets DB에서 불러오는 중...`, 'info');
+        if (!silentIfMissing) {
+          showToast(`${selectedYear}년 데이터를 Google Sheets DB에서 불러오는 중...`, 'info');
+        }
         const res = await fetch(buildGasUrl(url, { action: 'getYear', year: selectedYear }));
         const json = await res.json();
 
         if (json && json.status === 'error') {
-          return showToast(json.message || `DB에서 ${selectedYear}년 데이터를 불러오지 못했습니다.`, 'error');
+          if (!silentIfMissing) {
+            showToast(json.message || `DB에서 ${selectedYear}년 데이터를 불러오지 못했습니다.`, 'error');
+          }
+          return;
         }
 
         if (json && json.status === 'success' && Array.isArray(json.employees) && json.employees.length > 0) {
@@ -2567,17 +2700,19 @@
           syncYearUI();
           showToast(`Google Sheets DB에서 ${parsedYear}년 직원 ${mappedEmployees.length}명 데이터를 불러왔습니다.`, 'success');
           fetchDbYearsList(true);
-        } else {
+        } else if (!silentIfMissing) {
           showToast(`DB에 저장된 ${selectedYear}년 직원 데이터가 없습니다.`, 'error');
         }
       } catch (err) {
         console.error(err);
-        showToast('Google Sheets DB 호출에 실패했습니다. 웹 앱 URL과 배포 권한(모든 사용자)을 확인하세요.', 'error');
+        if (!silentIfMissing) {
+          showToast('Google Sheets DB 호출에 실패했습니다. 웹 앱 URL과 배포 권한(모든 사용자)을 확인하세요.', 'error');
+        }
       }
     }
 
     async function postToGoogleSheets(action = 'saveYear', datasetOverride, lockedOverride, nextDatasetOverride) {
-      const url = localStorage.getItem(GAS_URL_KEY);
+      const url = getEffectiveWageDbUrl();
       if (!url) return openDbModal();
       const yData = datasetOverride || getCurrentYearData();
       const isLockedFlag = action === 'saveYear' ? false : (lockedOverride !== undefined ? lockedOverride : Boolean(yData.locked));
@@ -2628,13 +2763,202 @@
       }
     }
 
+    // --- 11. 관리자 접근 비밀번호(PIN) 잠금 및 세션 인증 ---
+    let showPinUrlInputFlag = false;
+    let initialDbLoadedAfterPin = false;
+
+    function isPinVerifiedSession() {
+      try {
+        return sessionStorage.getItem(PIN_VERIFIED_SESSION_KEY) === 'true';
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function togglePinUrlInput(forceVal) {
+      showPinUrlInputFlag = typeof forceVal === 'boolean' ? forceVal : !showPinUrlInputFlag;
+      syncPinLockUI();
+    }
+
+    function syncPinLockUI() {
+      const verified = isPinVerifiedSession();
+      const modal = document.getElementById('pinLockModal');
+      const mainEl = document.getElementById('mainWorkspace');
+      const lockBtn = document.getElementById('btnLockSession');
+      const url = getEffectiveWageDbUrl();
+
+      if (verified) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        if (mainEl) {
+          mainEl.classList.remove('pointer-events-none', 'select-none', 'blur-[2px]', 'opacity-50');
+        }
+        if (lockBtn) lockBtn.classList.remove('hidden');
+      } else {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        if (mainEl) {
+          mainEl.classList.add('pointer-events-none', 'select-none', 'blur-[2px]', 'opacity-50');
+        }
+        if (lockBtn) lockBtn.classList.add('hidden');
+
+        const badge = document.getElementById('pinDbStatusBadge');
+        if (badge) {
+          if (url) {
+            badge.textContent = 'DB 연결 준비됨';
+            badge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded border whitespace-nowrap bg-emerald-50 text-emerald-700 border-emerald-200';
+          } else {
+            badge.textContent = 'DB URL 미설정';
+            badge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded border whitespace-nowrap bg-amber-50 text-amber-800 border-amber-200';
+          }
+        }
+
+        const toggleWrap = document.getElementById('pinCustomUrlToggleWrap');
+        const urlBox = document.getElementById('pinCustomUrlBox');
+        const closeBtn = document.getElementById('pinCustomUrlCloseBtn');
+        const urlInput = document.getElementById('pinCustomUrlInput');
+        const sampleBtn = document.getElementById('btnPinLocalSampleMode');
+
+        if (urlInput && !urlInput.value) {
+          urlInput.value = url;
+        }
+
+        if (url && !showPinUrlInputFlag) {
+          if (toggleWrap) toggleWrap.classList.remove('hidden');
+          if (urlBox) urlBox.classList.add('hidden');
+        } else {
+          if (toggleWrap) toggleWrap.classList.add('hidden');
+          if (urlBox) urlBox.classList.remove('hidden');
+          if (closeBtn) {
+            if (url) closeBtn.classList.remove('hidden');
+            else closeBtn.classList.add('hidden');
+          }
+        }
+
+        if (sampleBtn) {
+          if (url) sampleBtn.classList.add('hidden');
+          else sampleBtn.classList.remove('hidden');
+        }
+      }
+    }
+
+    async function autoLoadDbAfterPin() {
+      const url = getEffectiveWageDbUrl();
+      if (!isPinVerifiedSession() || !url || initialDbLoadedAfterPin) return;
+      initialDbLoadedAfterPin = true;
+      await fetchDbYearsList(true);
+      await loadFromGoogleSheets(appState.currentYear, true);
+    }
+
+    async function verifyPinSubmit(event) {
+      if (event) event.preventDefault();
+      const pinInput = document.getElementById('pinPasswordInput');
+      const errEl = document.getElementById('pinErrorMsg');
+      const submitBtn = document.getElementById('btnVerifyPinSubmit');
+      const customUrlInput = document.getElementById('pinCustomUrlInput');
+
+      const trimmedPin = (pinInput ? pinInput.value : '').trim();
+      if (!trimmedPin) {
+        if (errEl) {
+          errEl.textContent = '접근 비밀번호(PIN)를 입력해주세요.';
+          errEl.classList.remove('hidden');
+        }
+        return;
+      }
+
+      const customUrl = customUrlInput ? customUrlInput.value.trim() : '';
+      const targetGasUrl = (showPinUrlInputFlag && customUrl) ? customUrl : (getEffectiveWageDbUrl() || customUrl);
+      if (!targetGasUrl) {
+        showPinUrlInputFlag = true;
+        syncPinLockUI();
+        if (errEl) {
+          errEl.textContent = '임금 시뮬레이터 Google Apps Script 웹 앱 URL이 설정되지 않았습니다. 아래에 URL을 입력하거나 코드의 DEFAULT_WAGE_DB_URL을 설정해주세요.';
+          errEl.classList.remove('hidden');
+        }
+        return;
+      }
+
+      if (errEl) errEl.classList.add('hidden');
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Google 시트 PIN 검증 중...';
+      }
+
+      try {
+        const res = await fetch(buildGasUrl(targetGasUrl, { action: 'verifyPin', pin: trimmedPin }));
+        const json = await res.json();
+
+        const isVerified =
+          json?.verified === true ||
+          json?.valid === true ||
+          json?.match === true ||
+          json?.ok === true ||
+          (json?.status === 'success' && json?.verified !== false && json?.valid !== false && json?.match !== false);
+
+        if (isVerified) {
+          if (customUrl && customUrl !== DEFAULT_WAGE_DB_URL.trim()) {
+            localStorage.setItem(GAS_URL_KEY, customUrl);
+          }
+          try {
+            sessionStorage.setItem(PIN_VERIFIED_SESSION_KEY, 'true');
+          } catch (e) {}
+          if (pinInput) pinInput.value = '';
+          syncGasButtons();
+          syncPinLockUI();
+          showToast('관리자 PIN 인증이 완료되었습니다. Google Sheets DB 데이터를 불러옵니다.', 'success');
+          initialDbLoadedAfterPin = false;
+          await autoLoadDbAfterPin();
+        } else {
+          if (errEl) {
+            errEl.textContent = json?.message || '비밀번호(PIN)가 일치하지 않습니다. 다시 확인해주세요.';
+            errEl.classList.remove('hidden');
+          }
+        }
+      } catch (err) {
+        console.error('PIN verification failed:', err);
+        if (errEl) {
+          errEl.textContent = 'DB 서버와 통신할 수 없습니다. Apps Script 웹 앱 URL 및 배포 권한(모든 사용자)을 확인하세요.';
+          errEl.classList.remove('hidden');
+        }
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'PIN 확인 및 시뮬레이터 잠금 해제';
+        }
+      }
+    }
+
+    function enterLocalSampleMode() {
+      try {
+        sessionStorage.setItem(PIN_VERIFIED_SESSION_KEY, 'true');
+      } catch (e) {}
+      syncPinLockUI();
+      showToast('로컬 샘플 모드로 시뮬레이터가 열렸습니다. 상단 [DB 설정]에서 언제든 연동할 수 있습니다.', 'info');
+    }
+
+    function lockSession() {
+      try {
+        sessionStorage.removeItem(PIN_VERIFIED_SESSION_KEY);
+      } catch (e) {}
+      const pinInput = document.getElementById('pinPasswordInput');
+      const errEl = document.getElementById('pinErrorMsg');
+      if (pinInput) pinInput.value = '';
+      if (errEl) errEl.classList.add('hidden');
+      syncPinLockUI();
+      showToast('화면이 잠금 처리되었습니다.', 'info');
+    }
+
     // 초기 실행
     window.addEventListener('DOMContentLoaded', () => {
       loadStateFromStorage();
       syncGasButtons();
       syncYearUI();
-      if (localStorage.getItem(GAS_URL_KEY)) {
-        fetchDbYearsList(true);
+      syncPinLockUI();
+      if (isPinVerifiedSession() && getEffectiveWageDbUrl()) {
+        autoLoadDbAfterPin();
+      } else {
+        const pinInput = document.getElementById('pinPasswordInput');
+        if (pinInput) setTimeout(() => pinInput.focus(), 50);
       }
     });
   </script>
