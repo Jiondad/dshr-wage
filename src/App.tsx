@@ -2425,34 +2425,34 @@ export default function App() {
               <colgroup>
                 <col className="w-[22px]" />
                 <col className="w-[24px]" />
-                <col className="w-[44px]" />
-                <col className="w-[54px]" />
+                <col className="w-[42px]" />
                 <col className="w-[52px]" />
-                <col className="w-[50px]" />
-                <col className="w-[44px]" />
-                <col className="w-[86px]" />
-                <col className="w-[86px]" />
-                <col className="w-[34px]" />
-                <col className="w-[72px]" />
-                <col className="w-[54px]" />
-                <col className="w-[60px]" />
-                <col className="w-[72px]" />
-                <col className="w-[82px]" />
-                <col className="w-[32px]" />
-                <col className="w-[58px]" />
-                <col className="w-[72px]" />
-                <col className="w-[88px]" />
-                <col className="w-[64px]" />
-                <col className="w-[58px]" />
-                <col className="w-[60px]" />
-                <col className="w-[72px]" />
-                <col className="w-[82px]" />
-                <col className="w-[70px]" />
                 <col className="w-[46px]" />
+                <col className="w-[38px]" />
+                <col className="w-[42px]" />
+                <col className="w-[72px]" />
+                <col className="w-[72px]" />
+                <col className="w-[42px]" />
+                <col className="w-[78px]" />
+                <col className="w-[56px]" />
+                <col className="w-[64px]" />
+                <col className="w-[76px]" />
+                <col className="w-[84px]" />
+                <col className="w-[34px]" />
+                <col className="w-[58px]" />
+                <col className="w-[76px]" />
+                <col className="w-[106px]" />
+                <col className="w-[78px]" />
+                <col className="w-[58px]" />
+                <col className="w-[64px]" />
+                <col className="w-[76px]" />
+                <col className="w-[84px]" />
+                <col className="w-[80px]" />
+                <col className="w-[50px]" />
               </colgroup>
               <thead>
                 <tr className="bg-slate-100 text-slate-700 border-b border-slate-200">
-                  <th rowSpan={2} className="border border-slate-200 p-1 text-center">
+                  <th rowSpan={2} className="border border-slate-200 px-0.5 py-1 text-center whitespace-nowrap">
                     <input
                       type="checkbox"
                       disabled={isLocked}
@@ -2471,68 +2471,68 @@ export default function App() {
                       }}
                     />
                   </th>
-                  <th rowSpan={2} className="border border-slate-200 p-1 text-center font-semibold">NO</th>
-                  <th rowSpan={2} className="border border-slate-200 p-1 text-center font-semibold">직종</th>
-                  <th rowSpan={2} className="border border-slate-200 p-1 text-center font-semibold">팀명</th>
-                  <th rowSpan={2} className="border border-slate-200 p-1 text-center font-semibold">성명</th>
-                  <th rowSpan={2} className="border border-slate-200 p-1 text-center font-semibold">직급</th>
-                  <th rowSpan={2} className="border border-slate-200 px-1 py-1 text-center font-semibold bg-amber-50/80 text-amber-900">승진</th>
-                  <th rowSpan={2} className="border border-slate-200 p-1 text-center font-semibold">최초입사일</th>
-                  <th rowSpan={2} className="border border-slate-200 p-1 text-center font-semibold">최근승진일</th>
-                  <th rowSpan={2} className="border border-slate-200 p-1 text-center font-semibold">
-                    연장<br />(h)
+                  <th rowSpan={2} className="border border-slate-200 px-1.5 py-1 text-center font-semibold whitespace-nowrap">NO</th>
+                  <th rowSpan={2} className="border border-slate-200 px-1.5 py-1 text-center font-semibold whitespace-nowrap">직종</th>
+                  <th rowSpan={2} className="border border-slate-200 px-1.5 py-1 text-center font-semibold whitespace-nowrap">팀명</th>
+                  <th rowSpan={2} className="border border-slate-200 px-1.5 py-1 text-center font-semibold whitespace-nowrap">성명</th>
+                  <th rowSpan={2} className="border border-slate-200 px-1.5 py-1 text-center font-semibold whitespace-nowrap">직급</th>
+                  <th rowSpan={2} className="border border-slate-200 px-1 py-1 text-center font-semibold bg-amber-50/80 text-amber-900 whitespace-nowrap">승진</th>
+                  <th rowSpan={2} className="border border-slate-200 px-1 py-1 text-center font-semibold whitespace-nowrap">최초입사일</th>
+                  <th rowSpan={2} className="border border-slate-200 px-1 py-1 text-center font-semibold whitespace-nowrap">최근승진일</th>
+                  <th rowSpan={2} className="border border-slate-200 px-1 py-1 text-center font-semibold whitespace-nowrap">
+                    연장(h)
                   </th>
-                  <th colSpan={5} className="border border-slate-200 py-1 px-1.5 text-center font-semibold bg-slate-100 text-slate-700">
+                  <th colSpan={5} className="border border-slate-200 py-1 px-1.5 text-center font-semibold bg-slate-100 text-slate-700 whitespace-nowrap">
                     {baseYear}년 현행(기초) 급여 내역
                   </th>
-                  <th colSpan={5} className="border border-slate-200 py-1 px-1.5 text-center font-semibold bg-blue-50 text-blue-900">
+                  <th colSpan={5} className="border border-slate-200 py-1 px-1.5 text-center font-semibold bg-blue-50 text-blue-900 whitespace-nowrap">
                     {targetYear}년 기본급 인상 산정 및 확정 (Step 1 · 2)
                   </th>
-                  <th colSpan={6} className="border border-slate-200 py-1 px-1.5 text-center font-semibold bg-emerald-50/70 text-emerald-950">
+                  <th colSpan={6} className="border border-slate-200 py-1 px-1.5 text-center font-semibold bg-emerald-50/70 text-emerald-950 whitespace-nowrap">
                     {targetYear}년 적용 급여 및 연간 추가 소요액
                   </th>
                 </tr>
                 <tr className="bg-slate-50 text-slate-700 border-b border-slate-200">
-                  <th className="border border-slate-200 p-1 text-center font-semibold bg-slate-100">
+                  <th className="border border-slate-200 px-1.5 py-1 text-center font-semibold bg-slate-100 whitespace-nowrap">
                     {baseYear}년 기본급
                   </th>
-                  <th className="border border-slate-200 p-1 text-center font-semibold bg-slate-100">통상시급</th>
-                  <th className="border border-slate-200 p-1 text-center font-semibold bg-slate-100">연장수당</th>
-                  <th className="border border-slate-200 p-1 text-center font-semibold bg-slate-100">현행 월급여</th>
-                  <th className="border border-slate-200 p-1 text-center font-semibold bg-slate-100">현행 연급여</th>
+                  <th className="border border-slate-200 px-1.5 py-1 text-center font-semibold bg-slate-100 whitespace-nowrap">통상시급</th>
+                  <th className="border border-slate-200 px-1.5 py-1 text-center font-semibold bg-slate-100 whitespace-nowrap">연장수당</th>
+                  <th className="border border-slate-200 px-1.5 py-1 text-center font-semibold bg-slate-100 whitespace-nowrap">현행 월급여</th>
+                  <th className="border border-slate-200 px-1.5 py-1 text-center font-semibold bg-slate-100 whitespace-nowrap">현행 연급여</th>
 
-                  <th className="border border-slate-200 p-1 text-center font-semibold bg-blue-50 text-blue-900">
+                  <th className="border border-slate-200 px-1 py-1 text-center font-semibold bg-blue-50 text-blue-900 whitespace-nowrap">
                     등급
                   </th>
-                  <th className="border border-slate-200 p-1 text-center font-semibold bg-blue-50 text-blue-900">
+                  <th className="border border-slate-200 px-1.5 py-1 text-center font-semibold bg-blue-50 text-blue-900 whitespace-nowrap">
                     인상률(%)
                   </th>
-                  <th className="border border-slate-200 p-1 text-center font-semibold bg-blue-50 text-blue-900">
+                  <th className="border border-slate-200 px-1.5 py-1 text-center font-semibold bg-blue-50 text-blue-900 whitespace-nowrap">
                     1차 산정
                   </th>
-                  <th className="border border-slate-200 p-1 text-center font-bold bg-blue-100/90 text-blue-950">
+                  <th className="border border-slate-200 px-1.5 py-1 text-center font-bold bg-blue-100/90 text-blue-950 whitespace-nowrap">
                     {targetYear}년 확정 기본급
                   </th>
-                  <th className="border border-slate-200 p-1 text-center font-semibold bg-blue-50 text-blue-900">
+                  <th className="border border-slate-200 px-1.5 py-1 text-center font-semibold bg-blue-50 text-blue-900 whitespace-nowrap">
                     기본급 인상액
                   </th>
 
-                  <th className="border border-slate-200 p-1 text-center font-semibold bg-emerald-50/70 text-emerald-950">
+                  <th className="border border-slate-200 px-1.5 py-1 text-center font-semibold bg-emerald-50/70 text-emerald-950 whitespace-nowrap">
                     차기 시급
                   </th>
-                  <th className="border border-slate-200 p-1 text-center font-semibold bg-emerald-50/70 text-emerald-950">
+                  <th className="border border-slate-200 px-1.5 py-1 text-center font-semibold bg-emerald-50/70 text-emerald-950 whitespace-nowrap">
                     차기 연장
                   </th>
-                  <th className="border border-slate-200 p-1 text-center font-semibold bg-emerald-50/70 text-emerald-950">
+                  <th className="border border-slate-200 px-1.5 py-1 text-center font-semibold bg-emerald-50/70 text-emerald-950 whitespace-nowrap">
                     차기 월급여
                   </th>
-                  <th className="border border-slate-200 p-1 text-center font-semibold bg-emerald-50/70 text-emerald-950">
+                  <th className="border border-slate-200 px-1.5 py-1 text-center font-semibold bg-emerald-50/70 text-emerald-950 whitespace-nowrap">
                     차기 연급여
                   </th>
-                  <th className="border border-slate-200 p-1 text-center font-semibold bg-emerald-50/70 text-emerald-950">
+                  <th className="border border-slate-200 px-1.5 py-1 text-center font-semibold bg-emerald-50/70 text-emerald-950 whitespace-nowrap">
                     급여인상액(연)
                   </th>
-                  <th className="border border-slate-200 p-1 text-center font-semibold bg-emerald-50/70 text-emerald-950">
+                  <th className="border border-slate-200 px-1.5 py-1 text-center font-semibold bg-emerald-50/70 text-emerald-950 whitespace-nowrap">
                     총인상률
                   </th>
                 </tr>
@@ -2579,7 +2579,7 @@ export default function App() {
                             : 'border-b border-slate-200 hover:bg-slate-50/90'
                         }`}
                       >
-                        <td className="border border-slate-200 p-1 text-center">
+                        <td className="border border-slate-200 px-0.5 py-1 text-center">
                           <input
                             type="checkbox"
                             disabled={isLocked}
@@ -2592,10 +2592,10 @@ export default function App() {
                             }}
                           />
                         </td>
-                        <td className="border border-slate-200 p-1 text-center font-num text-slate-500">
+                        <td className="border border-slate-200 px-1.5 py-1 text-center font-num text-slate-500 whitespace-nowrap">
                           {emp.no}
                         </td>
-                        <td className="border border-slate-200 p-0.5">
+                        <td className="border border-slate-200 px-1 py-0.5">
                           <select
                             disabled={isLocked}
                             value={emp.jobType}
@@ -2608,25 +2608,25 @@ export default function App() {
                             <option value="생산직">생산직</option>
                           </select>
                         </td>
-                        <td className="border border-slate-200 p-0.5">
+                        <td className="border border-slate-200 px-1.5 py-0.5">
                           <input
                             type="text"
                             disabled={isLocked}
                             value={emp.dept}
                             onChange={e => handleUpdateEmpField(emp.id, 'dept', e.target.value)}
-                            className="w-full bg-transparent px-1 py-0.5 text-[11px] focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 rounded"
+                            className="w-full bg-transparent px-0 py-0.5 text-[11px] focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 rounded"
                           />
                         </td>
-                        <td className="border border-slate-200 p-0.5">
+                        <td className="border border-slate-200 px-1.5 py-0.5">
                           <input
                             type="text"
                             disabled={isLocked}
                             value={emp.name}
                             onChange={e => handleUpdateEmpField(emp.id, 'name', e.target.value)}
-                            className="w-full bg-transparent px-1 py-0.5 text-[11px] font-semibold text-slate-900 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 rounded"
+                            className="w-full bg-transparent px-0 py-0.5 text-[11px] font-semibold text-slate-900 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 rounded"
                           />
                         </td>
-                        <td className="border border-slate-200 p-0.5">
+                        <td className="border border-slate-200 px-1.5 py-0.5">
                           <input
                             type="text"
                             list="rankOptions"
@@ -2634,7 +2634,7 @@ export default function App() {
                             value={emp.rank}
                             onChange={e => handleUpdateEmpField(emp.id, 'rank', e.target.value)}
                             title={isPromoted ? '승진 후 새 직급을 선택하거나 직접 입력하세요' : '직급 입력 또는 선택'}
-                            className={`w-full px-0.5 py-0.5 text-[11px] text-center focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 rounded ${
+                            className={`w-full px-0 py-0.5 text-[11px] text-center focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 rounded ${
                               isPromoted
                                 ? 'bg-amber-100/90 border border-amber-400 font-bold text-amber-950'
                                 : 'bg-transparent'
@@ -2660,7 +2660,7 @@ export default function App() {
                             {isPromoted ? '1/1승진' : '승진'}
                           </button>
                         </td>
-                        <td className="border border-slate-200 p-0.5">
+                        <td className="border border-slate-200 px-0.5 py-0.5">
                           <input
                             type="text"
                             maxLength={10}
@@ -2669,10 +2669,10 @@ export default function App() {
                             value={emp.hireDate || ''}
                             onChange={e => handleUpdateEmpField(emp.id, 'hireDate', e.target.value)}
                             onBlur={e => handleUpdateEmpField(emp.id, 'hireDate', normalizeDateString(e.target.value))}
-                            className="w-full bg-transparent px-0.5 py-0.5 text-[11.5px] text-center font-num text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 rounded"
+                            className="w-full bg-transparent px-0 py-0.5 text-[11.5px] text-center font-num text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 rounded"
                           />
                         </td>
-                        <td className="border border-slate-200 p-0.5">
+                        <td className="border border-slate-200 px-0.5 py-0.5">
                           <input
                             type="text"
                             maxLength={10}
@@ -2681,12 +2681,12 @@ export default function App() {
                             value={emp.promoDate || ''}
                             onChange={e => handleUpdateEmpField(emp.id, 'promoDate', e.target.value)}
                             onBlur={e => handleUpdateEmpField(emp.id, 'promoDate', normalizeDateString(e.target.value))}
-                            className={`w-full bg-transparent px-0.5 py-0.5 text-[11.5px] text-center font-num focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 rounded ${
+                            className={`w-full bg-transparent px-0 py-0.5 text-[11.5px] text-center font-num focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 rounded ${
                               isPromoted ? 'font-bold text-amber-950' : 'text-slate-800'
                             }`}
                           />
                         </td>
-                        <td className="border border-slate-200 p-0.5">
+                        <td className="border border-slate-200 px-1 py-0.5">
                           <input
                             type="number"
                             disabled={isLocked}
@@ -2694,12 +2694,12 @@ export default function App() {
                             onChange={e =>
                               handleUpdateEmpField(emp.id, 'overtimeHours', Number(e.target.value) || 0)
                             }
-                            className="w-full bg-transparent px-1 py-0.5 text-[11.5px] text-right font-num focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 rounded"
+                            className="w-full bg-transparent px-0 py-0.5 text-[11.5px] text-right font-num focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 rounded"
                           />
                         </td>
 
                         {/* 현행 급여 5개 표시 (자격수당·기타수당은 내부 계산/DB/엑셀 유지, 화면 숨김) */}
-                        <td className="border border-slate-200 p-0.5">
+                        <td className="border border-slate-200 px-1.5 py-0.5">
                           <input
                             type="text"
                             disabled={isLocked}
@@ -2708,24 +2708,24 @@ export default function App() {
                               const num = Math.floor(Number(e.target.value.replace(/[^0-9]/g, '')) || 0);
                               handleUpdateEmpField(emp.id, 'baseSalary', num);
                             }}
-                            className="w-full bg-transparent px-1 py-0.5 text-[11.5px] text-right font-num focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 rounded"
+                            className="w-full bg-transparent px-0 py-0.5 text-[11.5px] text-right font-num focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 rounded"
                           />
                         </td>
-                        <td className="border border-slate-200 px-1.5 py-1 text-right font-num text-slate-600">
+                        <td className="border border-slate-200 px-1.5 py-1 text-right font-num text-slate-600 whitespace-nowrap">
                           {formatNum(emp.currentHourlyWage)}
                         </td>
-                        <td className="border border-slate-200 px-1.5 py-1 text-right font-num text-slate-600">
+                        <td className="border border-slate-200 px-1.5 py-1 text-right font-num text-slate-600 whitespace-nowrap">
                           {formatNum(emp.currentOvertimePay)}
                         </td>
-                        <td className="border border-slate-200 px-1.5 py-1 text-right font-num font-medium text-slate-800">
+                        <td className="border border-slate-200 px-1.5 py-1 text-right font-num font-medium text-slate-800 whitespace-nowrap">
                           {formatNum(emp.currentMonthlyPay)}
                         </td>
-                        <td className="border border-slate-200 px-1.5 py-1 text-right font-num text-slate-700">
+                        <td className="border border-slate-200 px-1.5 py-1 text-right font-num text-slate-700 whitespace-nowrap">
                           {formatNum(emp.currentAnnualPay)}
                         </td>
 
                         {/* 등급 & 인상률 & 1차산정 & 확정 기본급(Input) & 기본급 인상액 */}
-                        <td className={`border border-slate-200 p-0.5 ${isSelectedRow || isPromoted ? '' : 'bg-blue-50/30'}`}>
+                        <td className={`border border-slate-200 px-0.5 py-0.5 ${isSelectedRow || isPromoted ? '' : 'bg-blue-50/30'}`}>
                           <select
                             disabled={isLocked}
                             value={emp.grade}
@@ -2742,20 +2742,20 @@ export default function App() {
                             ))}
                           </select>
                         </td>
-                        <td className="border border-slate-200 px-1 py-1 text-right font-num font-semibold">
+                        <td className="border border-slate-200 px-1.5 py-1 text-right font-num font-semibold whitespace-nowrap">
                           <span className={emp.isManual ? 'text-amber-700' : 'text-blue-700'}>
                             {emp.appliedRate.toFixed(2)}%
                           </span>
                           {emp.isManual && (
                             <span className="text-[10px] font-normal text-amber-700 ml-0.5" title="수동조정">
-                              ·수동조정
+                              ·수동
                             </span>
                           )}
                         </td>
-                        <td className={`border border-slate-200 px-1.5 py-1 text-right text-[11.5px] font-bold font-num text-slate-900 ${isSelectedRow || isPromoted ? '' : 'bg-blue-50/30'}`}>
+                        <td className={`border border-slate-200 px-1.5 py-1 text-right text-[11.5px] font-bold font-num text-slate-900 whitespace-nowrap ${isSelectedRow || isPromoted ? '' : 'bg-blue-50/30'}`}>
                           {formatNum(emp.step1Salary)}
                         </td>
-                        <td className={`border border-slate-200 p-0.5 ${isSelectedRow || isPromoted ? '' : 'bg-blue-50/80'}`}>
+                        <td className={`border border-slate-200 px-1 py-0.5 ${isSelectedRow || isPromoted ? '' : 'bg-blue-50/80'}`}>
                           <input
                             ref={el => {
                               confirmedInputRefs.current[rowIdx] = el;
@@ -2785,7 +2785,7 @@ export default function App() {
                           />
                         </td>
                         <td
-                          className={`border border-slate-200 px-1.5 py-1 text-right font-num font-medium ${
+                          className={`border border-slate-200 px-1.5 py-1 text-right font-num font-medium whitespace-nowrap ${
                             emp.baseRaiseAmount >= 0 ? 'text-blue-700' : 'text-red-600'
                           }`}
                         >
@@ -2795,7 +2795,7 @@ export default function App() {
 
                         {/* 차기 급여 6개 */}
                         <td
-                          className={`border border-slate-200 px-1 py-1 text-right font-num font-semibold ${
+                          className={`border border-slate-200 px-1.5 py-1 text-right font-num font-semibold whitespace-nowrap ${
                             isUnderMinWage ? 'text-red-700' : 'text-slate-800'
                           }`}
                         >
@@ -2806,20 +2806,20 @@ export default function App() {
                             </span>
                           )}
                         </td>
-                        <td className="border border-slate-200 px-1.5 py-1 text-right font-num text-slate-600">
+                        <td className="border border-slate-200 px-1.5 py-1 text-right font-num text-slate-600 whitespace-nowrap">
                           {formatNum(emp.nextOvertimePay)}
                         </td>
-                        <td className="border border-slate-200 px-1.5 py-1 text-right font-num font-semibold text-emerald-900">
+                        <td className="border border-slate-200 px-1.5 py-1 text-right font-num font-semibold text-emerald-900 whitespace-nowrap">
                           {formatNum(emp.nextMonthlyPay)}
                         </td>
-                        <td className="border border-slate-200 px-1.5 py-1 text-right font-num font-semibold text-emerald-950">
+                        <td className="border border-slate-200 px-1.5 py-1 text-right font-num font-semibold text-emerald-950 whitespace-nowrap">
                           {formatNum(emp.nextAnnualPay)}
                         </td>
-                        <td className="border border-slate-200 px-1.5 py-1 text-right font-num font-bold text-indigo-700">
+                        <td className="border border-slate-200 px-1.5 py-1 text-right font-num font-bold text-indigo-700 whitespace-nowrap">
                           {emp.annualRaiseAmount >= 0 ? '+' : ''}
                           {formatNum(emp.annualRaiseAmount)}
                         </td>
-                        <td className="border border-slate-200 px-1 py-1 text-right font-num font-semibold text-indigo-700">
+                        <td className="border border-slate-200 px-1.5 py-1 text-right font-num font-semibold text-indigo-700 whitespace-nowrap">
                           {emp.totalRaiseRate.toFixed(2)}%
                         </td>
                       </tr>
@@ -2831,53 +2831,53 @@ export default function App() {
               {/* Table Footer Totals */}
               <tfoot className="bg-slate-100 font-bold text-slate-900 border-t-2 border-slate-300">
                 <tr>
-                  <td colSpan={10} className="border border-slate-200 py-1.5 px-2 text-center bg-slate-200/70">
+                  <td colSpan={10} className="border border-slate-200 py-1.5 px-2 text-center bg-slate-200/70 whitespace-nowrap">
                     합계 / 평균 ({summary.count}명)
                   </td>
-                  <td className="border border-slate-200 px-1.5 py-1.5 text-right font-num">
+                  <td className="border border-slate-200 px-1.5 py-1.5 text-right font-num whitespace-nowrap">
                     {formatNum(summary.sumBaseSalary)}
                   </td>
-                  <td className="border border-slate-200 px-1.5 py-1.5 text-right font-num text-slate-600">
+                  <td className="border border-slate-200 px-1.5 py-1.5 text-right font-num text-slate-600 whitespace-nowrap">
                     {formatNum(summary.avgCurHourly)}
                   </td>
-                  <td className="border border-slate-200 px-1.5 py-1.5 text-right font-num">
+                  <td className="border border-slate-200 px-1.5 py-1.5 text-right font-num whitespace-nowrap">
                     {formatNum(summary.sumCurOvertime)}
                   </td>
-                  <td className="border border-slate-200 px-1.5 py-1.5 text-right font-num">
+                  <td className="border border-slate-200 px-1.5 py-1.5 text-right font-num whitespace-nowrap">
                     {formatNum(summary.sumCurMonthly)}
                   </td>
-                  <td className="border border-slate-200 px-1.5 py-1.5 text-right font-num">
+                  <td className="border border-slate-200 px-1.5 py-1.5 text-right font-num whitespace-nowrap">
                     {formatNum(summary.sumCurAnnual)}
                   </td>
                   <td className="border border-slate-200 px-1 py-1.5 text-center"></td>
-                  <td className="border border-slate-200 px-1 py-1.5 text-right font-num text-blue-800">
+                  <td className="border border-slate-200 px-1.5 py-1.5 text-right font-num text-blue-800 whitespace-nowrap">
                     {summary.avgBaseRate.toFixed(2)}%
                   </td>
-                  <td className="border border-slate-200 px-1.5 py-1.5 text-right font-bold font-num text-slate-900">
+                  <td className="border border-slate-200 px-1.5 py-1.5 text-right font-bold font-num text-slate-900 whitespace-nowrap">
                     {formatNum(summary.sumStep1)}
                   </td>
-                  <td className="border border-slate-200 px-1.5 py-1.5 text-right font-num text-blue-950 bg-blue-100/70">
+                  <td className="border border-slate-200 px-1.5 py-1.5 text-right font-num text-blue-950 bg-blue-100/70 whitespace-nowrap">
                     {formatNum(summary.sumConfirmed)}
                   </td>
-                  <td className="border border-slate-200 px-1.5 py-1.5 text-right font-num text-blue-800">
+                  <td className="border border-slate-200 px-1.5 py-1.5 text-right font-num text-blue-800 whitespace-nowrap">
                     +{formatNum(summary.sumBaseRaise)}
                   </td>
-                  <td className="border border-slate-200 px-1.5 py-1.5 text-right font-num">
+                  <td className="border border-slate-200 px-1.5 py-1.5 text-right font-num whitespace-nowrap">
                     {formatNum(summary.avgNextHourly)}
                   </td>
-                  <td className="border border-slate-200 px-1.5 py-1.5 text-right font-num">
+                  <td className="border border-slate-200 px-1.5 py-1.5 text-right font-num whitespace-nowrap">
                     {formatNum(summary.sumNextOvertime)}
                   </td>
-                  <td className="border border-slate-200 px-1.5 py-1.5 text-right font-num text-emerald-900">
+                  <td className="border border-slate-200 px-1.5 py-1.5 text-right font-num text-emerald-900 whitespace-nowrap">
                     {formatNum(summary.sumNextMonthly)}
                   </td>
-                  <td className="border border-slate-200 px-1.5 py-1.5 text-right font-num text-emerald-950">
+                  <td className="border border-slate-200 px-1.5 py-1.5 text-right font-num text-emerald-950 whitespace-nowrap">
                     {formatNum(summary.sumNextAnnual)}
                   </td>
-                  <td className="border border-slate-200 px-1.5 py-1.5 text-right font-num text-indigo-800">
+                  <td className="border border-slate-200 px-1.5 py-1.5 text-right font-num text-indigo-800 whitespace-nowrap">
                     +{formatNum(summary.sumAnnualRaise)}
                   </td>
-                  <td className="border border-slate-200 px-1 py-1.5 text-right font-num text-indigo-800">
+                  <td className="border border-slate-200 px-1.5 py-1.5 text-right font-num text-indigo-800 whitespace-nowrap">
                     {summary.avgTotalRate.toFixed(2)}%
                   </td>
                 </tr>
