@@ -23,4 +23,9 @@
     font-family: 'Noto Sans KR', sans-serif;
     font-variant-numeric: tabular-nums;
   }
+
+  input[list]::-webkit-calendar-picker-indicator {
+    display: none !important;
+    -webkit-appearance: none !important;
+  }
 }
