@@ -96,6 +96,10 @@
       outline: none;
       cursor: pointer;
     }
+    input[list]::-webkit-calendar-picker-indicator {
+      display: none !important;
+      -webkit-appearance: none !important;
+    }
     .row-minwage-warn {
       background-color: #fef2f2 !important;
     }
@@ -150,7 +154,7 @@
       <button onclick="exportToExcel()" class="hover:text-white transition-colors whitespace-nowrap">결과 엑셀 다운로드</button>
       <button id="btnDbLoad" onclick="loadFromGoogleSheets()" class="hover:text-white transition-colors whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed">DB에서 연도 불러오기</button>
       <button id="btnNavEvalImport" onclick="importEvaluationGrades()" class="hover:text-white transition-colors whitespace-nowrap">2026년 인사평가 등급 불러오기</button>
-      <button id="btnDbSave" onclick="postToGoogleSheets('saveYear')" class="hover:text-white transition-colors whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed">DB에 저장</button>
+      <button id="btnDbSave" onclick="saveCurrentYearWork()" class="hover:text-white transition-colors whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed" title="현재 적용 연도의 시뮬레이션 작업 내역을 미확정('N') 상태로 임시 저장합니다 (데이터 잠금 및 차년도 생성 안 함)">DB에 저장</button>
     </nav>
 
     <div class="flex items-center gap-2 shrink-0">
@@ -275,7 +279,7 @@
           </div>
         </div>
 
-        <!-- Right side actions: Excel IO & Rollover -->
+        <!-- Right side actions: Excel IO, Save & Final Lock/Rollover -->
         <div class="flex flex-wrap items-center gap-1.5">
           <button onclick="triggerExcelUpload()" class="px-2.5 py-1 text-xs font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 rounded transition-colors whitespace-nowrap">
             엑셀 업로드
@@ -283,11 +287,11 @@
           <button onclick="exportToExcel()" class="px-2.5 py-1 text-xs font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 rounded transition-colors whitespace-nowrap">
             엑셀 다운로드 (<span id="btnExportFileName">2027년_대성스틸_임금인상안.xlsx</span>)
           </button>
-          <button id="btnUnlockYear" onclick="unlockCurrentYear()" class="hidden px-3 py-1 text-xs font-semibold text-amber-800 bg-amber-100 hover:bg-amber-200 border border-amber-300 rounded transition-colors whitespace-nowrap">
-            확정 해제 (재수정)
+          <button id="btnAuxSave" onclick="saveCurrentYearWork()" title="현재 연도 작업 내역만 수시 저장합니다 (확정여부 'N' 미확정 상태 유지 · 차년도 생성 안 함)" class="px-3 py-1 text-xs font-semibold text-emerald-900 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 rounded transition-colors whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed">
+            저장
           </button>
-          <button id="btnConfirmRollover" onclick="confirmAndRolloverYear()" class="px-3 py-1 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded transition-colors whitespace-nowrap">
-            해당 연도 임금 확정 및 차년도 자동 세팅
+          <button id="btnConfirmRollover" onclick="handleLockOrUnlockClick()" class="px-3 py-1 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded transition-colors whitespace-nowrap">
+            데이터 잠금 및 차년도 세팅
           </button>
         </div>
       </div>
@@ -412,9 +416,9 @@
             <col style="width: 22px;" /> <!-- Checkbox -->
             <col style="width: 24px;" /> <!-- NO -->
             <col style="width: 42px;" /> <!-- 직종 -->
-            <col style="width: 52px;" /> <!-- 부서 -->
+            <col style="width: 44px;" /> <!-- 팀명 -->
             <col style="width: 46px;" /> <!-- 성명 -->
-            <col style="width: 38px;" /> <!-- 직급 -->
+            <col style="width: 56px;" /> <!-- 직급 -->
             <col style="width: 42px;" /> <!-- 승진 -->
             <col style="width: 72px;" /> <!-- 최초입사일 -->
             <col style="width: 72px;" /> <!-- 최근승진일 -->
@@ -423,7 +427,7 @@
             <col style="width: 56px;" /> <!-- 현행 통상시급 -->
             <col style="width: 64px;" /> <!-- 현행 연장수당 -->
             <col style="width: 76px;" /> <!-- 현행 월급여 -->
-            <col style="width: 84px;" /> <!-- 현행 연급여 -->
+            <col style="width: 79px;" /> <!-- 현행 연급여 -->
             <col style="width: 34px;" /> <!-- 등급 -->
             <col style="width: 58px;" /> <!-- 인상률(%) -->
             <col style="width: 76px;" /> <!-- 1차 산정 기본급 -->
@@ -432,7 +436,7 @@
             <col style="width: 58px;" /> <!-- 차기 통상시급 -->
             <col style="width: 64px;" /> <!-- 차기 연장수당 -->
             <col style="width: 76px;" /> <!-- 차기 월급여 -->
-            <col style="width: 84px;" /> <!-- 차기 연급여 -->
+            <col style="width: 79px;" /> <!-- 차기 연급여 -->
             <col style="width: 80px;" /> <!-- 급여인상액(연) -->
             <col style="width: 50px;" /> <!-- 총인상률 -->
           </colgroup>
@@ -441,9 +445,9 @@
               <th rowspan="2" class="whitespace-nowrap px-0.5"><input type="checkbox" id="checkAll" onchange="toggleSelectAll(this.checked)" /></th>
               <th rowspan="2" class="whitespace-nowrap px-1.5">NO</th>
               <th rowspan="2" class="whitespace-nowrap px-1.5">직종</th>
-              <th rowspan="2" class="whitespace-nowrap px-1.5">팀명</th>
+              <th rowspan="2" class="whitespace-nowrap px-1 min-w-[44px]">팀명</th>
               <th rowspan="2" class="whitespace-nowrap px-1.5">성명</th>
-              <th rowspan="2" class="whitespace-nowrap px-1.5">직급</th>
+              <th rowspan="2" class="whitespace-nowrap px-1 min-w-[56px]">직급</th>
               <th rowspan="2" class="bg-amber-50 text-amber-900 whitespace-nowrap px-1">승진</th>
               <th rowspan="2" class="whitespace-nowrap px-1">최초입사일</th>
               <th rowspan="2" class="whitespace-nowrap px-1">최근승진일</th>
@@ -526,6 +530,21 @@
     </div>
   </div>
 
+  <!-- Confirmation Modal for Final Lock & Next-Year Rollover / Emergency Unlock -->
+  <div id="confirmLockModal" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white border border-slate-200 rounded-lg max-w-md w-full p-5 space-y-4 shadow-xl">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <h2 id="confirmLockModalTitle" class="text-sm font-bold text-slate-900">2027년 데이터 잠금 및 차년도 세팅 확인</h2>
+        <button type="button" onclick="closeConfirmLockModal()" class="text-xs text-slate-500 hover:text-slate-800">닫기 ✕</button>
+      </div>
+      <div id="confirmLockModalBody" class="space-y-2.5 text-xs text-slate-700 leading-relaxed"></div>
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+        <button type="button" onclick="closeConfirmLockModal()" class="px-3.5 py-1.5 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded">취소</button>
+        <button type="button" id="confirmLockModalBtn" onclick="executeConfirmLockAction()" class="px-4 py-1.5 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded">최종 확정 및 차년도 세팅</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Floating Toast Notification (Fixed bottom-right, zero layout shift) -->
   <div id="floatingToast" role="status" aria-live="polite" class="max-w-md px-4 py-2.5 rounded-lg border shadow-xl flex items-center gap-2.5 text-xs font-medium bg-slate-900 text-slate-50 border-slate-700">
     <span id="toastIcon" class="shrink-0 text-sm"></span>
@@ -548,6 +567,18 @@
         return digitsOnly.padStart(6, '0');
       }
       return raw.padStart(6, '0');
+    }
+
+    function parseDbLockedFlag(obj) {
+      if (!obj || typeof obj !== 'object') return false;
+      const raw = obj.locked !== undefined ? obj.locked : (obj.confirmed !== undefined ? obj.confirmed : (obj.isConfirmed !== undefined ? obj.isConfirmed : obj['확정여부']));
+      if (typeof raw === 'boolean') return raw;
+      if (typeof raw === 'number') return raw === 1;
+      if (typeof raw === 'string') {
+        const upper = raw.trim().toUpperCase();
+        return upper === 'Y' || upper === 'TRUE' || upper === 'LOCKED' || upper === '1';
+      }
+      return false;
     }
 
     function normalizeEvalGrade(val) {
@@ -791,13 +822,16 @@
           if (parsed && parsed.years && Object.keys(parsed.years).length > 0) {
             Object.keys(parsed.years).forEach(yKey => {
               const ds = parsed.years[yKey];
-              if (ds && Array.isArray(ds.employees)) {
-                ds.employees = ds.employees.map(emp => ({
-                  ...emp,
-                  hireDate: normalizeDateString(emp.hireDate),
-                  promoDate: normalizeDateString(emp.promoDate),
-                  ...(emp.prevPromoDate !== undefined ? { prevPromoDate: normalizeDateString(emp.prevPromoDate) } : {})
-                }));
+              if (ds) {
+                ds.locked = parseDbLockedFlag(ds);
+                if (Array.isArray(ds.employees)) {
+                  ds.employees = ds.employees.map(emp => ({
+                    ...emp,
+                    hireDate: normalizeDateString(emp.hireDate),
+                    promoDate: normalizeDateString(emp.promoDate),
+                    ...(emp.prevPromoDate !== undefined ? { prevPromoDate: normalizeDateString(emp.prevPromoDate) } : {})
+                  }));
+                }
               }
             });
             appState = parsed;
@@ -1084,15 +1118,20 @@
       document.getElementById('rateC').value = yData.gradeRates.C;
       document.getElementById('rateD').value = yData.gradeRates.D;
 
-      // 확정 상태에 따른 버튼 토글
-      const btnUnlock = document.getElementById('btnUnlockYear');
+      // 확정 상태에 따른 저장/잠금 버튼 토글
+      const btnAuxSave = document.getElementById('btnAuxSave');
+      const btnDbSave = document.getElementById('btnDbSave');
       const btnConfirm = document.getElementById('btnConfirmRollover');
-      if (yData.locked) {
-        btnUnlock.classList.remove('hidden');
-        btnConfirm.textContent = `${targetYear + 1}년 차년도 시뮬레이션 이동`;
-      } else {
-        btnUnlock.classList.add('hidden');
-        btnConfirm.textContent = '해당 연도 임금 확정 및 차년도 자동 세팅';
+      if (btnAuxSave) btnAuxSave.disabled = Boolean(yData.locked);
+      if (btnDbSave) btnDbSave.disabled = Boolean(yData.locked);
+      if (btnConfirm) {
+        if (yData.locked) {
+          btnConfirm.textContent = '확정 잠금 해제';
+          btnConfirm.title = `${targetYear}년 확정 잠금('Y')을 해제하여 다시 수정 가능한 상태('N')로 전환합니다`;
+        } else {
+          btnConfirm.textContent = '데이터 잠금 및 차년도 세팅';
+          btnConfirm.title = `${targetYear}년 임금인상안을 최종 확정(잠금)하고 ${targetYear + 1}년 기초 데이터를 자동 생성합니다`;
+        }
       }
 
       // 부서 필터 옵션 갱신
@@ -1192,13 +1231,13 @@
                 <option value="생산직" ${emp.jobType === '생산직' ? 'selected' : ''}>생산직</option>
               </select>
             </td>
-            <td class="px-1.5">
+            <td class="px-1 min-w-[44px]">
               <input type="text" class="cell-input" value="${emp.dept}" ${disabledAttr} onchange="updateEmpField(${emp.id}, 'dept', this.value)" />
             </td>
             <td class="px-1.5">
               <input type="text" class="cell-input font-semibold text-slate-900" value="${emp.name}" ${disabledAttr} onchange="updateEmpField(${emp.id}, 'name', this.value)" />
             </td>
-            <td class="px-1.5">
+            <td class="px-0.5 min-w-[56px]">
               <input type="text" list="rankOptions" class="${rankInputClass}" value="${emp.rank}" ${disabledAttr} title="${isPromoted ? '승진 후 새 직급을 선택하거나 직접 입력하세요' : '직급 입력 또는 선택'}" onchange="updateEmpField(${emp.id}, 'rank', this.value)" />
             </td>
             <td class="text-center px-0.5">
@@ -1633,30 +1672,99 @@
       };
     }
 
+    let pendingLockModalMode = null;
+
+    async function saveCurrentYearWork() {
+      const yData = getCurrentYearData();
+      const targetYear = Number(appState.currentYear);
+      if (yData.locked) {
+        return showToast('현재 연도는 최종 확정(잠금) 상태입니다. 수정을 원하시면 우측 [확정 잠금 해제] 버튼을 먼저 클릭해주세요.', 'error');
+      }
+      yData.locked = false;
+      saveStateToStorage();
+      syncYearUI();
+
+      const gasUrl = localStorage.getItem(GAS_URL_KEY);
+      if (gasUrl) {
+        await postToGoogleSheets('saveYear', yData, false);
+      } else {
+        showToast(`${targetYear}년 임금인상 작업 내용이 저장되었습니다. (미확정 상태 유지)`, 'success');
+      }
+    }
+
+    function handleLockOrUnlockClick() {
+      const yData = getCurrentYearData();
+      const targetYear = Number(appState.currentYear);
+      const nextYear = targetYear + 1;
+      const modal = document.getElementById('confirmLockModal');
+      const titleEl = document.getElementById('confirmLockModalTitle');
+      const bodyEl = document.getElementById('confirmLockModalBody');
+      const btnEl = document.getElementById('confirmLockModalBtn');
+
+      if (!yData.locked) {
+        pendingLockModalMode = 'lock';
+        titleEl.textContent = `${targetYear}년 데이터 잠금 및 차년도 세팅 확인`;
+        bodyEl.innerHTML = `
+          <p class="font-semibold text-slate-900">${targetYear}년 임금인상안을 최종 확정하고 데이터를 잠그시겠습니까?</p>
+          <p>확정 후에는 <span class="font-semibold text-blue-700">${targetYear}년 데이터가 잠금 처리(확정여부 'Y')</span>되며, <span class="font-semibold text-blue-700">${nextYear}년 기초 데이터가 자동 생성</span>됩니다.</p>
+          <ul class="bg-slate-50 border border-slate-200 rounded p-2.5 text-[11px] text-slate-600 space-y-1 list-disc list-inside">
+            <li>${targetYear}년 시트는 읽기 전용(잠금)으로 전환됩니다.</li>
+            <li>${targetYear}년 확정 기본급이 ${nextYear}년 기준 기본급으로 이월됩니다.</li>
+            <li>승진 체크는 해제되고, 변경된 직급과 최근승진일은 그대로 승계됩니다.</li>
+          </ul>
+        `;
+        btnEl.textContent = '최종 확정 및 차년도 세팅';
+      } else {
+        pendingLockModalMode = 'unlock';
+        titleEl.textContent = `${targetYear}년 확정 잠금 해제 확인`;
+        bodyEl.innerHTML = `
+          <p class="font-semibold text-slate-900">${targetYear}년 확정 잠금을 해제하고 수정 가능한 상태로 전환하시겠습니까?</p>
+          <p>잠금을 해제하면 <span class="font-semibold text-amber-800">${targetYear}년 데이터의 확정여부가 'N'(미확정)</span>으로 변경되어 다시 편집 및 저장할 수 있습니다.</p>
+        `;
+        btnEl.textContent = '잠금 해제';
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirmLockModal() {
+      pendingLockModalMode = null;
+      const modal = document.getElementById('confirmLockModal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    }
+
+    async function executeConfirmLockAction() {
+      const mode = pendingLockModalMode;
+      closeConfirmLockModal();
+      if (mode === 'lock') {
+        await confirmAndRolloverYear();
+      } else if (mode === 'unlock') {
+        await unlockCurrentYear();
+      }
+    }
+
     async function confirmAndRolloverYear() {
       const currentYear = Number(appState.currentYear);
       const nextYear = currentYear + 1;
       const yData = getCurrentYearData();
 
-      if (yData.locked && appState.years[nextYear]) {
-        appState.currentYear = nextYear;
-        saveStateToStorage();
-        syncYearUI();
-        return;
-      }
-
       yData.locked = true;
       createRolloverYearDataset(currentYear, nextYear);
+      const nextDataset = appState.years[nextYear];
+
+      saveStateToStorage();
+      syncYearUI();
 
       const gasUrl = localStorage.getItem(GAS_URL_KEY);
       if (gasUrl) {
-        await postToGoogleSheets('confirmAndRollover', yData, true);
+        await postToGoogleSheets('confirmAndRollover', yData, true, nextDataset);
       }
 
-      appState.currentYear = nextYear;
-      saveStateToStorage();
-      syncYearUI();
-      showToast(`${currentYear}년 임금이 확정(LOCKED)되고, 확정 기본급이 ${nextYear}년 현행(기초) 기본급으로 자동 이월되었습니다.`, 'success');
+      showToast(`${currentYear}년 임금 데이터가 최종 확정(잠금, 확정여부 'Y')되었으며, ${nextYear}년 기초 데이터가 자동 생성되었습니다.`, 'success');
     }
 
     async function unlockCurrentYear() {
@@ -1668,7 +1776,7 @@
       if (gasUrl) {
         await postToGoogleSheets('unlockYear', yData, false);
       }
-      showToast(`${appState.currentYear}년 임금 확정이 해제되어 재수정이 가능합니다.`, 'info');
+      showToast(`${appState.currentYear}년 확정 잠금이 해제되었습니다. (확정여부 'N' · 재수정 및 저장 가능)`, 'info');
     }
 
     function handleMinWageInput(val) {
@@ -2393,7 +2501,7 @@
               nextMeta[y] = {
                 year: y,
                 minWage: Number(item.minWage) || 10700,
-                locked: Boolean(item.locked),
+                locked: parseDbLockedFlag(item),
                 updatedAt: item.updatedAt || '',
                 note: item.note || ''
               };
@@ -2432,7 +2540,7 @@
 
           appState.years[parsedYear] = {
             year: parsedYear,
-            locked: Boolean(cfg.locked),
+            locked: parseDbLockedFlag(cfg),
             minHourlyWage: Number(cfg.minWage) || (existing ? existing.minHourlyWage : 10700),
             note: cfg.note ? String(cfg.note) : '',
             bulkRate: existing ? existing.bulkRate : 3.0,
@@ -2455,16 +2563,17 @@
       }
     }
 
-    async function postToGoogleSheets(action = 'saveYear', datasetOverride, lockedOverride) {
+    async function postToGoogleSheets(action = 'saveYear', datasetOverride, lockedOverride, nextDatasetOverride) {
       const url = localStorage.getItem(GAS_URL_KEY);
       if (!url) return openDbModal();
       const yData = datasetOverride || getCurrentYearData();
-      const isLockedFlag = lockedOverride !== undefined ? lockedOverride : Boolean(yData.locked);
+      const isLockedFlag = action === 'saveYear' ? false : (lockedOverride !== undefined ? lockedOverride : Boolean(yData.locked));
+      const confirmedYn = isLockedFlag ? 'Y' : 'N';
       const actionLabel = action === 'confirmAndRollover'
-        ? '확정 및 차년도 이월'
+        ? '최종 확정 잠금 및 차년도 세팅'
         : action === 'unlockYear'
-        ? '확정 해제'
-        : '저장';
+        ? '확정 잠금 해제'
+        : '임시 저장';
       try {
         showToast(`Google Sheets DB에 ${yData.year}년 데이터 ${actionLabel} 처리 중...`, 'info');
         const payload = {
@@ -2472,9 +2581,16 @@
           year: Number(yData.year),
           minWage: Number(yData.minHourlyWage) || 10700,
           locked: isLockedFlag,
+          confirmed: confirmedYn,
+          확정여부: confirmedYn,
           note: yData.note || '',
           employees: yData.employees.map((emp, idx) => mapLocalEmployeeToDb(emp, idx))
         };
+        if (action === 'confirmAndRollover' && nextDatasetOverride) {
+          payload.nextYear = Number(nextDatasetOverride.year);
+          payload.nextMinWage = Number(nextDatasetOverride.minHourlyWage) || 10700;
+          payload.nextEmployees = nextDatasetOverride.employees.map((emp, idx) => mapLocalEmployeeToDb(emp, idx));
+        }
         const res = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -2490,7 +2606,7 @@
         saveStateToStorage();
         syncYearUI();
         if (action === 'saveYear') {
-          showToast(`Google Sheets DB에 ${yData.year}년 데이터(${yData.employees.length}명)가 저장되었습니다.`, 'success');
+          showToast(`${yData.year}년 임금인상 작업 내용이 저장되었습니다. (미확정 상태 유지)`, 'success');
         }
         fetchDbYearsList(true);
       } catch (err) {
