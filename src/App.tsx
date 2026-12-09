@@ -344,6 +344,18 @@ function buildGasUrl(baseUrl: string, params: Record<string, string | number>): 
   return `${baseUrl}${sep}${query}`;
 }
 
+function parseDbLockedFlag(obj: Record<string, unknown> | null | undefined): boolean {
+  if (!obj) return false;
+  const raw = obj.locked ?? obj.confirmed ?? obj.isConfirmed ?? obj['확정여부'];
+  if (typeof raw === 'boolean') return raw;
+  if (typeof raw === 'number') return raw === 1;
+  if (typeof raw === 'string') {
+    const upper = raw.trim().toUpperCase();
+    return upper === 'Y' || upper === 'TRUE' || upper === 'LOCKED' || upper === '1';
+  }
+  return false;
+}
+
 function mapDbEmployeeToLocal(raw: Record<string, unknown>, idx: number, targetYear?: number): EmployeeRow {
   const baseSalary = Math.floor(Number(raw.baseSalary) || 0);
   const qualAllowance = Math.floor(Number(raw.certAllowance ?? raw.qualAllowance) || 0);
@@ -445,9 +457,10 @@ export default function App() {
         if (parsed && parsed.years && Object.keys(parsed.years).length > 0) {
           const normalizedYears: Record<number, YearDataset> = {};
           Object.entries(parsed.years).forEach(([yKey, dsVal]) => {
-            const ds = dsVal as YearDataset;
+            const ds = dsVal as YearDataset & Record<string, unknown>;
             normalizedYears[Number(yKey)] = {
               ...ds,
+              locked: parseDbLockedFlag(ds),
               employees: Array.isArray(ds.employees)
                 ? ds.employees.map(emp => ({
                     ...emp,
@@ -493,6 +506,7 @@ export default function App() {
   const [isLoadingEvalGrades, setIsLoadingEvalGrades] = useState<boolean>(false);
   const [dbYearsMeta, setDbYearsMeta] = useState<Record<number, DbYearMeta>>({});
   const [isDbModalOpen, setIsDbModalOpen] = useState(false);
+  const [confirmModal, setConfirmModal] = useState<'lock' | 'unlock' | null>(null);
   const [copiedScript, setCopiedScript] = useState(false);
 
   // Filters & Selection
@@ -981,21 +995,44 @@ export default function App() {
     };
   };
 
-  const handleConfirmAndRollover = async () => {
+  // --- Interim Save vs Final Lock & Next-Year Rollover ---
+  const handleSaveCurrentYear = async () => {
+    if (isLocked) {
+      return showNotice(
+        '현재 연도는 최종 확정(잠금) 상태입니다. 수정을 원하시면 우측 [확정 잠금 해제] 버튼을 먼저 클릭해주세요.',
+        'error',
+        3200
+      );
+    }
+
+    const draftDataset: YearDataset = {
+      ...currentYearData,
+      locked: false
+    };
+
+    updateCurrentYearDataset(ds => ({
+      ...ds,
+      locked: false
+    }));
+
+    if (gasUrl) {
+      await postToGoogleSheets('saveYear', draftDataset, false);
+    } else {
+      showNotice(`${targetYear}년 임금인상 작업 내용이 저장되었습니다. (미확정 상태 유지)`, 'success', 3000);
+    }
+  };
+
+  const handleExecuteConfirmAndRollover = async () => {
+    setConfirmModal(null);
     const curYear = state.currentYear;
     const nextYear = curYear + 1;
     const curDs = state.years[curYear];
-
-    if (curDs.locked && state.years[nextYear]) {
-      setState(prev => ({ ...prev, currentYear: nextYear }));
-      return;
-    }
 
     const lockedCurrent: YearDataset = { ...curDs, locked: true };
     const nextDataset = createRolloverDataset(lockedCurrent, nextYear);
 
     setState(prev => ({
-      currentYear: nextYear,
+      currentYear: curYear,
       years: {
         ...prev.years,
         [curYear]: lockedCurrent,
@@ -1005,22 +1042,24 @@ export default function App() {
     setSelectedIds(new Set());
 
     if (gasUrl) {
-      await postToGoogleSheets('confirmAndRollover', lockedCurrent, true);
+      await postToGoogleSheets('confirmAndRollover', lockedCurrent, true, nextDataset);
     }
 
     showNotice(
-      `${curYear}년 임금 데이터가 확정(LOCKED)되고, 올해 확정 기본급이 ${nextYear}년 현행(기초) 기본급으로 자동 세팅되었습니다.`,
-      'success'
+      `${curYear}년 임금 데이터가 최종 확정(잠금, 확정여부 'Y')되었으며, ${nextYear}년 기초 데이터가 자동 생성되었습니다.`,
+      'success',
+      3500
     );
   };
 
-  const handleUnlockYear = async () => {
+  const handleExecuteUnlockYear = async () => {
+    setConfirmModal(null);
     const unlockedDs: YearDataset = { ...currentYearData, locked: false };
     updateCurrentYearDataset(() => unlockedDs);
     if (gasUrl) {
       await postToGoogleSheets('unlockYear', unlockedDs, false);
     }
-    showNotice(`${targetYear}년 임금 확정이 해제되어 재수정이 가능합니다.`, 'info');
+    showNotice(`${targetYear}년 확정 잠금이 해제되었습니다. (확정여부 'N' · 재수정 및 저장 가능)`, 'info', 3000);
   };
 
   const findBestSourceYear = (newYear: number): number => {
@@ -1416,7 +1455,7 @@ export default function App() {
             nextMeta[y] = {
               year: y,
               minWage: Number(item.minWage) || 10700,
-              locked: Boolean(item.locked),
+              locked: parseDbLockedFlag(item),
               updatedAt: item.updatedAt ? String(item.updatedAt) : undefined,
               note: item.note ? String(item.note) : ''
             };
@@ -1765,7 +1804,7 @@ export default function App() {
           mapDbEmployeeToLocal(emp, idx, parsedYear)
         );
         const parsedMinWage = Number(cfg.minWage) || currentYearData.minHourlyWage || 10700;
-        const parsedLocked = Boolean(cfg.locked);
+        const parsedLocked = parseDbLockedFlag(cfg);
         const parsedNote = cfg.note ? String(cfg.note) : '';
 
         setState(prev => {
@@ -1802,30 +1841,40 @@ export default function App() {
   const postToGoogleSheets = async (
     action: 'saveYear' | 'confirmAndRollover' | 'unlockYear',
     datasetToSave: YearDataset = currentYearData,
-    lockedOverride?: boolean
+    lockedOverride?: boolean,
+    nextDatasetToSave?: YearDataset
   ) => {
     if (!gasUrl) {
       setIsDbModalOpen(true);
       return;
     }
-    const isLockedFlag = lockedOverride !== undefined ? lockedOverride : datasetToSave.locked;
+    const isLockedFlag = action === 'saveYear' ? false : (lockedOverride !== undefined ? lockedOverride : datasetToSave.locked);
+    const confirmedYn = isLockedFlag ? 'Y' : 'N';
     try {
       const actionLabel =
         action === 'confirmAndRollover'
-          ? '확정 및 차년도 이월'
+          ? '최종 확정 잠금 및 차년도 세팅'
           : action === 'unlockYear'
-          ? '확정 해제'
-          : '저장';
+          ? '확정 잠금 해제'
+          : '임시 저장';
       showNotice(`Google Sheets DB에 ${datasetToSave.year}년 데이터 ${actionLabel} 처리 중...`, 'info');
 
-      const payload = {
+      const payload: Record<string, unknown> = {
         action,
         year: datasetToSave.year,
         minWage: datasetToSave.minHourlyWage,
         locked: isLockedFlag,
+        confirmed: confirmedYn,
+        확정여부: confirmedYn,
         note: datasetToSave.note || '',
         employees: datasetToSave.employees.map(mapLocalEmployeeToDb)
       };
+
+      if (action === 'confirmAndRollover' && nextDatasetToSave) {
+        payload.nextYear = nextDatasetToSave.year;
+        payload.nextMinWage = nextDatasetToSave.minHourlyWage;
+        payload.nextEmployees = nextDatasetToSave.employees.map(mapLocalEmployeeToDb);
+      }
 
       const res = await fetch(gasUrl, {
         method: 'POST',
@@ -1844,7 +1893,7 @@ export default function App() {
       }
 
       if (action === 'saveYear') {
-        showNotice(`Google Sheets DB에 ${datasetToSave.year}년 데이터(${datasetToSave.employees.length}명)가 저장되었습니다.`, 'success');
+        showNotice(`${datasetToSave.year}년 임금인상 작업 내용이 저장되었습니다. (미확정 상태 유지)`, 'success', 3000);
       }
       fetchDbYearsList(gasUrl, true);
     } catch (err) {
@@ -1893,8 +1942,9 @@ export default function App() {
             {isLoadingEvalGrades ? `${baseYear}년 등급 조회 중...` : `${baseYear}년 인사평가 등급 불러오기`}
           </button>
           <button
-            onClick={() => postToGoogleSheets('saveYear', currentYearData)}
-            disabled={!gasUrl}
+            onClick={handleSaveCurrentYear}
+            disabled={isLocked}
+            title="현재 적용 연도의 시뮬레이션 작업 내역을 미확정('N') 상태로 임시 저장합니다 (데이터 잠금 및 차년도 생성 안 함)"
             className="hover:text-white transition-colors whitespace-nowrap shrink-0 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
           >
             DB에 저장
@@ -2204,27 +2254,38 @@ export default function App() {
                 <span>{targetYear}년_대성스틸_임금인상안.xlsx</span>
               </button>
 
-              {isLocked && (
+              <button
+                type="button"
+                onClick={handleSaveCurrentYear}
+                disabled={isLocked}
+                title="현재 연도 작업 내역만 수시 저장합니다 (확정여부 'N' 미확정 상태 유지 · 차년도 생성 안 함)"
+                className="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold text-emerald-900 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 rounded transition-colors whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <Check className="w-3.5 h-3.5 text-emerald-700" />
+                <span>저장</span>
+              </button>
+
+              {isLocked ? (
                 <button
-                  onClick={handleUnlockYear}
-                  className="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold text-amber-800 bg-amber-100 hover:bg-amber-200 border border-amber-300 rounded transition-colors whitespace-nowrap cursor-pointer"
+                  type="button"
+                  onClick={() => setConfirmModal('unlock')}
+                  title={`${targetYear}년 확정 잠금('Y')을 해제하여 다시 수정 가능한 상태('N')로 전환합니다`}
+                  className="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded transition-colors whitespace-nowrap cursor-pointer"
                 >
                   <Unlock className="w-3.5 h-3.5" />
-                  <span>확정 해제</span>
+                  <span>확정 잠금 해제</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmModal('lock')}
+                  title={`${targetYear}년 임금인상안을 최종 확정(잠금)하고 ${targetYear + 1}년 기초 데이터를 자동 생성합니다`}
+                  className="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  <Lock className="w-3.5 h-3.5" />
+                  <span>데이터 잠금 및 차년도 세팅</span>
                 </button>
               )}
-
-              <button
-                onClick={handleConfirmAndRollover}
-                className="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded transition-colors whitespace-nowrap cursor-pointer"
-              >
-                <Lock className="w-3.5 h-3.5" />
-                <span>
-                  {isLocked
-                    ? `${targetYear + 1}년 차년도 시뮬레이션 이동`
-                    : '해당 연도 임금 확정 및 차년도 자동 세팅'}
-                </span>
-              </button>
             </div>
           </div>
 
@@ -2474,9 +2535,9 @@ export default function App() {
                 <col className="w-[22px]" />
                 <col className="w-[24px]" />
                 <col className="w-[42px]" />
-                <col className="w-[52px]" />
+                <col className="w-[44px]" />
                 <col className="w-[46px]" />
-                <col className="w-[38px]" />
+                <col className="w-[56px]" />
                 <col className="w-[42px]" />
                 <col className="w-[72px]" />
                 <col className="w-[72px]" />
@@ -2485,7 +2546,7 @@ export default function App() {
                 <col className="w-[56px]" />
                 <col className="w-[64px]" />
                 <col className="w-[76px]" />
-                <col className="w-[84px]" />
+                <col className="w-[79px]" />
                 <col className="w-[34px]" />
                 <col className="w-[58px]" />
                 <col className="w-[76px]" />
@@ -2494,7 +2555,7 @@ export default function App() {
                 <col className="w-[58px]" />
                 <col className="w-[64px]" />
                 <col className="w-[76px]" />
-                <col className="w-[84px]" />
+                <col className="w-[79px]" />
                 <col className="w-[80px]" />
                 <col className="w-[50px]" />
               </colgroup>
@@ -2521,9 +2582,9 @@ export default function App() {
                   </th>
                   <th rowSpan={2} className="border border-slate-200 px-1.5 py-1 text-center font-semibold whitespace-nowrap">NO</th>
                   <th rowSpan={2} className="border border-slate-200 px-1.5 py-1 text-center font-semibold whitespace-nowrap">직종</th>
-                  <th rowSpan={2} className="border border-slate-200 px-1.5 py-1 text-center font-semibold whitespace-nowrap">팀명</th>
+                  <th rowSpan={2} className="border border-slate-200 px-1 py-1 min-w-[44px] text-center font-semibold whitespace-nowrap">팀명</th>
                   <th rowSpan={2} className="border border-slate-200 px-1.5 py-1 text-center font-semibold whitespace-nowrap">성명</th>
-                  <th rowSpan={2} className="border border-slate-200 px-1.5 py-1 text-center font-semibold whitespace-nowrap">직급</th>
+                  <th rowSpan={2} className="border border-slate-200 px-1 py-1 min-w-[56px] text-center font-semibold whitespace-nowrap">직급</th>
                   <th rowSpan={2} className="border border-slate-200 px-1 py-1 text-center font-semibold bg-amber-50/80 text-amber-900 whitespace-nowrap">승진</th>
                   <th rowSpan={2} className="border border-slate-200 px-1 py-1 text-center font-semibold whitespace-nowrap">최초입사일</th>
                   <th rowSpan={2} className="border border-slate-200 px-1 py-1 text-center font-semibold whitespace-nowrap">최근승진일</th>
@@ -2656,7 +2717,7 @@ export default function App() {
                             <option value="생산직">생산직</option>
                           </select>
                         </td>
-                        <td className="border border-slate-200 px-1.5 py-0.5">
+                        <td className="border border-slate-200 px-1 py-0.5 min-w-[44px]">
                           <input
                             type="text"
                             disabled={isLocked}
@@ -2674,7 +2735,7 @@ export default function App() {
                             className="w-full bg-transparent px-0 py-0.5 text-[11px] font-semibold text-slate-900 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 rounded"
                           />
                         </td>
-                        <td className="border border-slate-200 px-1.5 py-0.5">
+                        <td className="border border-slate-200 px-0.5 py-0.5 min-w-[56px]">
                           <input
                             type="text"
                             list="rankOptions"
@@ -2682,10 +2743,10 @@ export default function App() {
                             value={emp.rank}
                             onChange={e => handleUpdateEmpField(emp.id, 'rank', e.target.value)}
                             title={isPromoted ? '승진 후 새 직급을 선택하거나 직접 입력하세요' : '직급 입력 또는 선택'}
-                            className={`w-full px-0 py-0.5 text-[11px] text-center focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 rounded ${
+                            className={`w-full px-0 py-0.5 text-[11.5px] text-center focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 rounded ${
                               isPromoted
                                 ? 'bg-amber-100/90 border border-amber-400 font-bold text-amber-950'
-                                : 'bg-transparent'
+                                : 'bg-transparent text-slate-800'
                             }`}
                           />
                         </td>
@@ -3076,6 +3137,88 @@ export default function App() {
               >
                 URL 저장
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirmation Modal for Final Lock & Next-Year Rollover / Emergency Unlock */}
+      {confirmModal && (
+        <div className="fixed inset-0 bg-slate-900/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white border border-slate-200 rounded-lg max-w-md w-full p-5 space-y-4 shadow-xl">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+              <div className="flex items-center gap-2">
+                {confirmModal === 'lock' ? (
+                  <Lock className="w-4 h-4 text-blue-700" />
+                ) : (
+                  <Unlock className="w-4 h-4 text-amber-700" />
+                )}
+                <h2 className="text-sm font-bold text-slate-900">
+                  {confirmModal === 'lock'
+                    ? `${targetYear}년 데이터 잠금 및 차년도 세팅 확인`
+                    : `${targetYear}년 확정 잠금 해제 확인`}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setConfirmModal(null)}
+                className="text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {confirmModal === 'lock' ? (
+              <div className="space-y-2.5 text-xs text-slate-700 leading-relaxed">
+                <p className="font-semibold text-slate-900">
+                  {targetYear}년 임금인상안을 최종 확정하고 데이터를 잠그시겠습니까?
+                </p>
+                <p>
+                  확정 후에는 <span className="font-semibold text-blue-700">{targetYear}년 데이터가 잠금 처리(확정여부 &apos;Y&apos;)</span>되며,{' '}
+                  <span className="font-semibold text-blue-700">{targetYear + 1}년 기초 데이터가 자동 생성</span>됩니다.
+                </p>
+                <ul className="bg-slate-50 border border-slate-200 rounded p-2.5 text-[11px] text-slate-600 space-y-1 list-disc list-inside">
+                  <li>{targetYear}년 시트는 읽기 전용(잠금)으로 전환됩니다.</li>
+                  <li>{targetYear}년 확정 기본급이 {targetYear + 1}년 기준 기본급으로 이월됩니다.</li>
+                  <li>승진 체크는 해제되고, 변경된 직급과 최근승진일은 그대로 승계됩니다.</li>
+                </ul>
+              </div>
+            ) : (
+              <div className="space-y-2.5 text-xs text-slate-700 leading-relaxed">
+                <p className="font-semibold text-slate-900">
+                  {targetYear}년 확정 잠금을 해제하고 수정 가능한 상태로 전환하시겠습니까?
+                </p>
+                <p>
+                  잠금을 해제하면 <span className="font-semibold text-amber-800">{targetYear}년 데이터의 확정여부가 &apos;N&apos;(미확정)</span>으로 변경되어 다시 편집 및 저장할 수 있습니다.
+                </p>
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setConfirmModal(null)}
+                className="px-3.5 py-1.5 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded cursor-pointer"
+              >
+                취소
+              </button>
+              {confirmModal === 'lock' ? (
+                <button
+                  type="button"
+                  onClick={handleExecuteConfirmAndRollover}
+                  className="px-4 py-1.5 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded cursor-pointer"
+                >
+                  최종 확정 및 차년도 세팅
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleExecuteUnlockYear}
+                  className="px-4 py-1.5 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded cursor-pointer"
+                >
+                  잠금 해제
+                </button>
+              )}
             </div>
           </div>
         </div>
