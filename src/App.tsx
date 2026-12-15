@@ -114,6 +114,7 @@ const STORAGE_KEY = 'DAESUNG_WAGE_SIMULATOR_V1';
 const GAS_URL_KEY = 'DAESUNG_WAGE_GAS_URL';
 const EVAL_GAS_URL_KEY = 'DAESUNG_WAGE_EVAL_GAS_URL';
 const PIN_VERIFIED_SESSION_KEY = 'DAESUNG_WAGE_PIN_VERIFIED';
+const HIDE_REF_COLS_KEY = 'DAESUNG_WAGE_HIDE_REF_COLS';
 
 function getEffectiveWageDbUrl(): string {
   const saved = (localStorage.getItem(GAS_URL_KEY) || '').trim();
@@ -559,6 +560,13 @@ export default function App() {
   const [filterName, setFilterName] = useState<string>('');
   const [filterMinWageOnly, setFilterMinWageOnly] = useState<boolean>(false);
   const [filterPromotedOnly, setFilterPromotedOnly] = useState<boolean>(false);
+  const [hideRefColumns, setHideRefColumns] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(HIDE_REF_COLS_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [selectedRowId, setSelectedRowId] = useState<number | null>(null);
 
@@ -586,6 +594,14 @@ export default function App() {
       console.error(e);
     }
   }, [state]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(HIDE_REF_COLS_KEY, hideRefColumns ? 'true' : 'false');
+    } catch (e) {
+      console.error(e);
+    }
+  }, [hideRefColumns]);
 
   // Close Year Picker on outside click or Escape
   useEffect(() => {
@@ -2629,6 +2645,23 @@ export default function App() {
                 <span>승진자만 보기</span>
               </label>
 
+              <label
+                title="테이블 화면에서 참고용 계산 열(통상시급, 연장수당, 차기 시급, 차기 연장)을 숨깁니다. 내부 계산과 엑셀/DB 저장에는 영향이 없습니다."
+                className={`flex items-center gap-1.5 text-xs font-medium cursor-pointer select-none px-2 py-1 rounded border transition-colors ${
+                  hideRefColumns
+                    ? 'bg-blue-50 text-blue-900 border-blue-300'
+                    : 'bg-slate-50 text-slate-700 border-slate-300/80 hover:bg-slate-100'
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={hideRefColumns}
+                  onChange={e => setHideRefColumns(e.target.checked)}
+                  className="rounded border-slate-400 text-blue-600"
+                />
+                <span>참고열(시급·연장) 숨기기</span>
+              </label>
+
               <span
                 className={`inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold rounded border font-num whitespace-nowrap ${
                   promotedCount > 0
@@ -2696,8 +2729,8 @@ export default function App() {
                 <col className="w-[72px]" />
                 <col className="w-[42px]" />
                 <col className="w-[78px]" />
-                <col className="w-[56px]" />
-                <col className="w-[64px]" />
+                {!hideRefColumns && <col className="w-[56px]" />}
+                {!hideRefColumns && <col className="w-[64px]" />}
                 <col className="w-[76px]" />
                 <col className="w-[79px]" />
                 <col className="w-[34px]" />
@@ -2705,8 +2738,8 @@ export default function App() {
                 <col className="w-[76px]" />
                 <col className="w-[106px]" />
                 <col className="w-[78px]" />
-                <col className="w-[58px]" />
-                <col className="w-[64px]" />
+                {!hideRefColumns && <col className="w-[58px]" />}
+                {!hideRefColumns && <col className="w-[64px]" />}
                 <col className="w-[76px]" />
                 <col className="w-[79px]" />
                 <col className="w-[80px]" />
@@ -2744,13 +2777,13 @@ export default function App() {
                   <th rowSpan={2} className="border border-slate-200 px-1 py-1 text-center font-semibold whitespace-nowrap">
                     연장(h)
                   </th>
-                  <th colSpan={5} className="border border-slate-200 py-1 px-1.5 text-center font-semibold bg-slate-100 text-slate-700 whitespace-nowrap">
+                  <th colSpan={hideRefColumns ? 3 : 5} className="border border-slate-200 py-1 px-1.5 text-center font-semibold bg-slate-100 text-slate-700 whitespace-nowrap">
                     {baseYear}년 현행(기초) 급여 내역
                   </th>
                   <th colSpan={5} className="border border-slate-200 py-1 px-1.5 text-center font-semibold bg-blue-50 text-blue-900 whitespace-nowrap">
                     {targetYear}년 기본급 인상 산정 및 확정 (Step 1 · 2)
                   </th>
-                  <th colSpan={6} className="border border-slate-200 py-1 px-1.5 text-center font-semibold bg-emerald-50/70 text-emerald-950 whitespace-nowrap">
+                  <th colSpan={hideRefColumns ? 4 : 6} className="border border-slate-200 py-1 px-1.5 text-center font-semibold bg-emerald-50/70 text-emerald-950 whitespace-nowrap">
                     {targetYear}년 적용 급여 및 연간 추가 소요액
                   </th>
                 </tr>
@@ -2758,8 +2791,12 @@ export default function App() {
                   <th className="border border-slate-200 px-1.5 py-1 text-center font-semibold bg-slate-100 whitespace-nowrap">
                     {baseYear}년 기본급
                   </th>
-                  <th className="border border-slate-200 px-1.5 py-1 text-center font-semibold bg-slate-100 whitespace-nowrap">통상시급</th>
-                  <th className="border border-slate-200 px-1.5 py-1 text-center font-semibold bg-slate-100 whitespace-nowrap">연장수당</th>
+                  {!hideRefColumns && (
+                    <th className="border border-slate-200 px-1.5 py-1 text-center font-semibold bg-slate-100 whitespace-nowrap">통상시급</th>
+                  )}
+                  {!hideRefColumns && (
+                    <th className="border border-slate-200 px-1.5 py-1 text-center font-semibold bg-slate-100 whitespace-nowrap">연장수당</th>
+                  )}
                   <th className="border border-slate-200 px-1.5 py-1 text-center font-semibold bg-slate-100 whitespace-nowrap">현행 월급여</th>
                   <th className="border border-slate-200 px-1.5 py-1 text-center font-semibold bg-slate-100 whitespace-nowrap">현행 연급여</th>
 
@@ -2779,12 +2816,16 @@ export default function App() {
                     기본급 인상액
                   </th>
 
-                  <th className="border border-slate-200 px-1.5 py-1 text-center font-semibold bg-emerald-50/70 text-emerald-950 whitespace-nowrap">
-                    차기 시급
-                  </th>
-                  <th className="border border-slate-200 px-1.5 py-1 text-center font-semibold bg-emerald-50/70 text-emerald-950 whitespace-nowrap">
-                    차기 연장
-                  </th>
+                  {!hideRefColumns && (
+                    <th className="border border-slate-200 px-1.5 py-1 text-center font-semibold bg-emerald-50/70 text-emerald-950 whitespace-nowrap">
+                      차기 시급
+                    </th>
+                  )}
+                  {!hideRefColumns && (
+                    <th className="border border-slate-200 px-1.5 py-1 text-center font-semibold bg-emerald-50/70 text-emerald-950 whitespace-nowrap">
+                      차기 연장
+                    </th>
+                  )}
                   <th className="border border-slate-200 px-1.5 py-1 text-center font-semibold bg-emerald-50/70 text-emerald-950 whitespace-nowrap">
                     차기 월급여
                   </th>
@@ -2803,7 +2844,7 @@ export default function App() {
               <tbody>
                 {filteredEmployees.length === 0 ? (
                   <tr>
-                    <td colSpan={26} className="py-8 text-center text-xs text-slate-500">
+                    <td colSpan={hideRefColumns ? 22 : 26} className="py-8 text-center text-xs text-slate-500">
                       조건에 해당하는 직원이 없습니다. 필터를 초기화하거나 [+ 직원 추가]를 눌러주세요.
                     </td>
                   </tr>
@@ -2973,12 +3014,16 @@ export default function App() {
                             className="w-full bg-transparent px-0 py-0.5 text-[11.5px] text-right font-num focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 rounded"
                           />
                         </td>
-                        <td className="border border-slate-200 px-1.5 py-1 text-right font-num text-slate-600 whitespace-nowrap">
-                          {formatNum(emp.currentHourlyWage)}
-                        </td>
-                        <td className="border border-slate-200 px-1.5 py-1 text-right font-num text-slate-600 whitespace-nowrap">
-                          {formatNum(emp.currentOvertimePay)}
-                        </td>
+                        {!hideRefColumns && (
+                          <td className="border border-slate-200 px-1.5 py-1 text-right font-num text-slate-600 whitespace-nowrap">
+                            {formatNum(emp.currentHourlyWage)}
+                          </td>
+                        )}
+                        {!hideRefColumns && (
+                          <td className="border border-slate-200 px-1.5 py-1 text-right font-num text-slate-600 whitespace-nowrap">
+                            {formatNum(emp.currentOvertimePay)}
+                          </td>
+                        )}
                         <td className="border border-slate-200 px-1.5 py-1 text-right font-num font-medium text-slate-800 whitespace-nowrap">
                           {formatNum(emp.currentMonthlyPay)}
                         </td>
@@ -3061,22 +3106,26 @@ export default function App() {
                           {formatNum(emp.baseRaiseAmount)}
                         </td>
 
-                        {/* 차기 급여 6개 */}
-                        <td
-                          className={`border border-slate-200 px-1.5 py-1 text-right font-num font-semibold whitespace-nowrap ${
-                            isUnderMinWage ? 'text-red-700' : 'text-slate-800'
-                          }`}
-                        >
-                          {formatNum(emp.nextHourlyWage)}
-                          {isUnderMinWage && (
-                            <span className="text-[10px] font-bold text-red-600 ml-0.5" title="최저시급 미달">
-                              !미달
-                            </span>
-                          )}
-                        </td>
-                        <td className="border border-slate-200 px-1.5 py-1 text-right font-num text-slate-600 whitespace-nowrap">
-                          {formatNum(emp.nextOvertimePay)}
-                        </td>
+                        {/* 차기 급여 6개 (참고열 숨김 시 4개) */}
+                        {!hideRefColumns && (
+                          <td
+                            className={`border border-slate-200 px-1.5 py-1 text-right font-num font-semibold whitespace-nowrap ${
+                              isUnderMinWage ? 'text-red-700' : 'text-slate-800'
+                            }`}
+                          >
+                            {formatNum(emp.nextHourlyWage)}
+                            {isUnderMinWage && (
+                              <span className="text-[10px] font-bold text-red-600 ml-0.5" title="최저시급 미달">
+                                !미달
+                              </span>
+                            )}
+                          </td>
+                        )}
+                        {!hideRefColumns && (
+                          <td className="border border-slate-200 px-1.5 py-1 text-right font-num text-slate-600 whitespace-nowrap">
+                            {formatNum(emp.nextOvertimePay)}
+                          </td>
+                        )}
                         <td className="border border-slate-200 px-1.5 py-1 text-right font-num font-semibold text-emerald-900 whitespace-nowrap">
                           {formatNum(emp.nextMonthlyPay)}
                         </td>
@@ -3105,12 +3154,16 @@ export default function App() {
                   <td className="border border-slate-200 px-1.5 py-1.5 text-right font-num whitespace-nowrap">
                     {formatNum(summary.sumBaseSalary)}
                   </td>
-                  <td className="border border-slate-200 px-1.5 py-1.5 text-right font-num text-slate-600 whitespace-nowrap">
-                    {formatNum(summary.avgCurHourly)}
-                  </td>
-                  <td className="border border-slate-200 px-1.5 py-1.5 text-right font-num whitespace-nowrap">
-                    {formatNum(summary.sumCurOvertime)}
-                  </td>
+                  {!hideRefColumns && (
+                    <td className="border border-slate-200 px-1.5 py-1.5 text-right font-num text-slate-600 whitespace-nowrap">
+                      {formatNum(summary.avgCurHourly)}
+                    </td>
+                  )}
+                  {!hideRefColumns && (
+                    <td className="border border-slate-200 px-1.5 py-1.5 text-right font-num whitespace-nowrap">
+                      {formatNum(summary.sumCurOvertime)}
+                    </td>
+                  )}
                   <td className="border border-slate-200 px-1.5 py-1.5 text-right font-num whitespace-nowrap">
                     {formatNum(summary.sumCurMonthly)}
                   </td>
@@ -3130,12 +3183,16 @@ export default function App() {
                   <td className="border border-slate-200 px-1.5 py-1.5 text-right font-num text-blue-800 whitespace-nowrap">
                     +{formatNum(summary.sumBaseRaise)}
                   </td>
-                  <td className="border border-slate-200 px-1.5 py-1.5 text-right font-num whitespace-nowrap">
-                    {formatNum(summary.avgNextHourly)}
-                  </td>
-                  <td className="border border-slate-200 px-1.5 py-1.5 text-right font-num whitespace-nowrap">
-                    {formatNum(summary.sumNextOvertime)}
-                  </td>
+                  {!hideRefColumns && (
+                    <td className="border border-slate-200 px-1.5 py-1.5 text-right font-num whitespace-nowrap">
+                      {formatNum(summary.avgNextHourly)}
+                    </td>
+                  )}
+                  {!hideRefColumns && (
+                    <td className="border border-slate-200 px-1.5 py-1.5 text-right font-num whitespace-nowrap">
+                      {formatNum(summary.sumNextOvertime)}
+                    </td>
+                  )}
                   <td className="border border-slate-200 px-1.5 py-1.5 text-right font-num text-emerald-900 whitespace-nowrap">
                     {formatNum(summary.sumNextMonthly)}
                   </td>
