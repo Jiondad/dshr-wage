@@ -395,6 +395,11 @@
             <span>승진자만 보기</span>
           </label>
 
+          <label id="hideRefColsLabel" title="테이블 화면에서 참고용 계산 열(통상시급, 연장수당, 차기 시급, 차기 연장)을 숨깁니다. 내부 계산과 엑셀/DB 저장에는 영향이 없습니다." class="flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer select-none px-2 py-1 rounded bg-slate-50 hover:bg-slate-100 border border-slate-300/80 transition-colors">
+            <input type="checkbox" id="toggleHideRefColumns" onchange="handleToggleHideRefColumns(this.checked)" class="rounded border-slate-400 text-blue-600 focus:ring-blue-500" />
+            <span>참고열(시급·연장) 숨기기</span>
+          </label>
+
           <span id="promotedCountBadge" class="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold rounded border font-num whitespace-nowrap bg-slate-100 text-slate-600 border-slate-200">
             승진 대상: 0명
           </span>
@@ -421,7 +426,7 @@
     <section class="bg-white border border-slate-200 rounded overflow-hidden">
       <div class="w-full overflow-x-auto">
         <table id="wageTable">
-          <colgroup>
+          <colgroup id="wageTableColgroup">
             <col style="width: 22px;" /> <!-- Checkbox -->
             <col style="width: 24px;" /> <!-- NO -->
             <col style="width: 42px;" /> <!-- 직종 -->
@@ -468,8 +473,8 @@
             <tr>
               <!-- 현행 5개 표시 (자격수당·기타수당 내부 유지, 화면 숨김) -->
               <th id="thBaseSalary" class="bg-slate-100 whitespace-nowrap px-1.5">2026년 기본급</th>
-              <th class="bg-slate-100 whitespace-nowrap px-1.5">통상시급</th>
-              <th class="bg-slate-100 whitespace-nowrap px-1.5">연장수당</th>
+              <th id="thCurHourly" class="bg-slate-100 whitespace-nowrap px-1.5">통상시급</th>
+              <th id="thCurOvertime" class="bg-slate-100 whitespace-nowrap px-1.5">연장수당</th>
               <th class="bg-slate-100 whitespace-nowrap px-1.5">현행 월급여</th>
               <th class="bg-slate-100 whitespace-nowrap px-1.5">현행 연급여</th>
               <!-- 시뮬레이션 5개 -->
@@ -479,8 +484,8 @@
               <th id="thConfirmedSalary" class="bg-blue-100/90 text-blue-950 font-bold whitespace-nowrap px-1.5">2027년 확정 기본급</th>
               <th class="bg-blue-50 text-blue-900 whitespace-nowrap px-1.5">기본급 인상액</th>
               <!-- 차기 6개 -->
-              <th class="bg-emerald-50/70 text-emerald-950 whitespace-nowrap px-1.5">차기 시급</th>
-              <th class="bg-emerald-50/70 text-emerald-950 whitespace-nowrap px-1.5">차기 연장</th>
+              <th id="thNextHourly" class="bg-emerald-50/70 text-emerald-950 whitespace-nowrap px-1.5">차기 시급</th>
+              <th id="thNextOvertime" class="bg-emerald-50/70 text-emerald-950 whitespace-nowrap px-1.5">차기 연장</th>
               <th class="bg-emerald-50/70 text-emerald-950 whitespace-nowrap px-1.5">차기 월급여</th>
               <th class="bg-emerald-50/70 text-emerald-950 whitespace-nowrap px-1.5">차기 연급여</th>
               <th class="bg-emerald-50/70 text-emerald-950 whitespace-nowrap px-1.5">급여인상액(연)</th>
@@ -657,6 +662,7 @@
     const GAS_URL_KEY = 'DAESUNG_WAGE_GAS_URL';
     const EVAL_GAS_URL_KEY = 'DAESUNG_WAGE_EVAL_GAS_URL';
     const PIN_VERIFIED_SESSION_KEY = 'DAESUNG_WAGE_PIN_VERIFIED';
+    const HIDE_REF_COLS_KEY = 'DAESUNG_WAGE_HIDE_REF_COLS';
 
     function getEffectiveWageDbUrl() {
       try {
@@ -922,6 +928,82 @@
     };
     let selectedIds = new Set();
     let selectedRowId = null;
+    let hideRefColumns = false;
+
+    function loadHideRefColsPref() {
+      try {
+        hideRefColumns = localStorage.getItem(HIDE_REF_COLS_KEY) === 'true';
+      } catch (e) {
+        hideRefColumns = false;
+      }
+      syncRefColumnsUI();
+    }
+
+    function handleToggleHideRefColumns(checked) {
+      hideRefColumns = Boolean(checked);
+      try {
+        localStorage.setItem(HIDE_REF_COLS_KEY, hideRefColumns ? 'true' : 'false');
+      } catch (e) {}
+      syncRefColumnsUI();
+      renderTable();
+    }
+
+    function syncRefColumnsUI() {
+      const cb = document.getElementById('toggleHideRefColumns');
+      if (cb) cb.checked = hideRefColumns;
+
+      const label = document.getElementById('hideRefColsLabel');
+      if (label) {
+        label.className = hideRefColumns
+          ? 'flex items-center gap-1.5 text-xs font-medium text-blue-900 cursor-pointer select-none px-2 py-1 rounded bg-blue-50 border border-blue-300 transition-colors'
+          : 'flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer select-none px-2 py-1 rounded bg-slate-50 hover:bg-slate-100 border border-slate-300/80 transition-colors';
+      }
+
+      const thGroupBase = document.getElementById('thGroupBaseYear');
+      if (thGroupBase) thGroupBase.colSpan = hideRefColumns ? 3 : 5;
+
+      const thGroupNext = document.getElementById('thGroupNextYear');
+      if (thGroupNext) thGroupNext.colSpan = hideRefColumns ? 4 : 6;
+
+      ['thCurHourly', 'thCurOvertime', 'thNextHourly', 'thNextOvertime'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (hideRefColumns) el.classList.add('hidden');
+        else el.classList.remove('hidden');
+      });
+
+      const colgroup = document.getElementById('wageTableColgroup');
+      if (colgroup) {
+        colgroup.innerHTML = [
+          '<col style="width: 22px;" />',
+          '<col style="width: 24px;" />',
+          '<col style="width: 42px;" />',
+          '<col style="width: 44px;" />',
+          '<col style="width: 46px;" />',
+          '<col style="width: 56px;" />',
+          '<col style="width: 42px;" />',
+          '<col style="width: 72px;" />',
+          '<col style="width: 72px;" />',
+          '<col style="width: 42px;" />',
+          '<col style="width: 78px;" />',
+          !hideRefColumns ? '<col style="width: 56px;" />' : '',
+          !hideRefColumns ? '<col style="width: 64px;" />' : '',
+          '<col style="width: 76px;" />',
+          '<col style="width: 79px;" />',
+          '<col style="width: 34px;" />',
+          '<col style="width: 58px;" />',
+          '<col style="width: 76px;" />',
+          '<col style="width: 106px;" />',
+          '<col style="width: 78px;" />',
+          !hideRefColumns ? '<col style="width: 58px;" />' : '',
+          !hideRefColumns ? '<col style="width: 64px;" />' : '',
+          '<col style="width: 76px;" />',
+          '<col style="width: 79px;" />',
+          '<col style="width: 80px;" />',
+          '<col style="width: 50px;" />'
+        ].filter(Boolean).join('');
+      }
+    }
 
     function setActiveRow(empId) {
       selectedRowId = empId;
@@ -1316,7 +1398,7 @@
       if (filtered.length === 0) {
         tbody.innerHTML = `
           <tr>
-            <td colspan="26" class="py-8 text-center text-xs text-slate-500">
+            <td colspan="${hideRefColumns ? 22 : 26}" class="py-8 text-center text-xs text-slate-500">
               조건에 해당하는 직원이 없습니다. 필터를 초기화하거나 [+ 직원 추가]를 눌러주세요.
             </td>
           </tr>
@@ -1380,8 +1462,8 @@
             <td class="px-1.5">
               <input type="text" class="cell-input text-right font-num" value="${formatNumber(emp.baseSalary)}" ${disabledAttr} onchange="updateEmpNumericField(${emp.id}, 'baseSalary', this.value)" />
             </td>
-            <td class="text-right font-num text-slate-600 px-1.5">${formatNumber(emp.currentHourlyWage)}</td>
-            <td class="text-right font-num text-slate-600 px-1.5">${formatNumber(emp.currentOvertimePay)}</td>
+            ${!hideRefColumns ? `<td class="text-right font-num text-slate-600 px-1.5">${formatNumber(emp.currentHourlyWage)}</td>` : ''}
+            ${!hideRefColumns ? `<td class="text-right font-num text-slate-600 px-1.5">${formatNumber(emp.currentOvertimePay)}</td>` : ''}
             <td class="text-right font-num font-medium text-slate-800 px-1.5">${formatNumber(emp.currentMonthlyPay)}</td>
             <td class="text-right font-num text-slate-700 px-1.5">${formatNumber(emp.currentAnnualPay)}</td>
             <td class="px-0.5 ${isPromoted ? '' : 'bg-blue-50/30'}">
@@ -1409,10 +1491,10 @@
             <td class="text-right font-num font-medium px-1.5 ${emp.baseRaiseAmount >= 0 ? 'text-blue-700' : 'text-red-600'}">
               ${emp.baseRaiseAmount >= 0 ? '+' : ''}${formatNumber(emp.baseRaiseAmount)}
             </td>
-            <td class="text-right font-num font-semibold px-1.5 ${isUnderMinWage ? 'text-red-700' : 'text-slate-800'}">
+            ${!hideRefColumns ? `<td class="text-right font-num font-semibold px-1.5 ${isUnderMinWage ? 'text-red-700' : 'text-slate-800'}">
               ${formatNumber(emp.nextHourlyWage)}${isUnderMinWage ? ' <span class="text-[10px] text-red-600 font-bold">!미달</span>' : ''}
-            </td>
-            <td class="text-right font-num text-slate-600 px-1.5">${formatNumber(emp.nextOvertimePay)}</td>
+            </td>` : ''}
+            ${!hideRefColumns ? `<td class="text-right font-num text-slate-600 px-1.5">${formatNumber(emp.nextOvertimePay)}</td>` : ''}
             <td class="text-right font-num font-semibold text-emerald-900 px-1.5">${formatNumber(emp.nextMonthlyPay)}</td>
             <td class="text-right font-num font-semibold text-emerald-950 px-1.5">${formatNumber(emp.nextAnnualPay)}</td>
             <td class="text-right font-num font-bold text-indigo-700 px-1.5">+${formatNumber(emp.annualRaiseAmount)}</td>
@@ -1455,8 +1537,8 @@
         <tr>
           <td colspan="10" class="text-center bg-slate-200/80">합계 / 평균 (${count}명)</td>
           <td class="text-right font-num">${formatNumber(sumBaseSalary)}</td>
-          <td class="text-right font-num text-slate-600">${formatNumber(avgCurHourly)}</td>
-          <td class="text-right font-num">${formatNumber(sumCurOvertime)}</td>
+          ${!hideRefColumns ? `<td class="text-right font-num text-slate-600">${formatNumber(avgCurHourly)}</td>` : ''}
+          ${!hideRefColumns ? `<td class="text-right font-num">${formatNumber(sumCurOvertime)}</td>` : ''}
           <td class="text-right font-num">${formatNumber(sumCurMonthly)}</td>
           <td class="text-right font-num">${formatNumber(sumCurAnnual)}</td>
           <td></td>
@@ -1464,8 +1546,8 @@
           <td class="text-right font-bold font-num text-slate-900">${formatNumber(sumStep1)}</td>
           <td class="text-right font-num text-blue-950 bg-blue-100/60">${formatNumber(sumConfirmed)}</td>
           <td class="text-right font-num text-blue-800">+${formatNumber(sumBaseRaise)}</td>
-          <td class="text-right font-num">${formatNumber(avgNextHourly)}</td>
-          <td class="text-right font-num">${formatNumber(sumNextOvertime)}</td>
+          ${!hideRefColumns ? `<td class="text-right font-num">${formatNumber(avgNextHourly)}</td>` : ''}
+          ${!hideRefColumns ? `<td class="text-right font-num">${formatNumber(sumNextOvertime)}</td>` : ''}
           <td class="text-right font-num text-emerald-900">${formatNumber(sumNextMonthly)}</td>
           <td class="text-right font-num text-emerald-950">${formatNumber(sumNextAnnual)}</td>
           <td class="text-right font-num text-indigo-800">+${formatNumber(sumAnnualRaise)}</td>
@@ -2951,6 +3033,7 @@
     // 초기 실행
     window.addEventListener('DOMContentLoaded', () => {
       loadStateFromStorage();
+      loadHideRefColsPref();
       syncGasButtons();
       syncYearUI();
       syncPinLockUI();
