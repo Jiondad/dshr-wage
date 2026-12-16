@@ -166,21 +166,16 @@
 </head>
 <body class="min-h-screen flex flex-col">
   <!-- Top Header -->
-  <header class="bg-slate-900 text-white px-5 py-3 border-b border-slate-800 flex items-center justify-between gap-6">
+  <header class="bg-slate-900 text-white px-5 py-3 border-b border-slate-800 flex items-center justify-between gap-4">
     <div class="flex items-center gap-3 shrink-0">
       <span class="text-base font-bold tracking-tight whitespace-nowrap">대성스틸 임금인상 시뮬레이터</span>
       <span id="headerYearStatus" class="text-xs text-slate-300 font-normal whitespace-nowrap">· 2027년 시뮬레이션 작성중</span>
     </div>
 
-    <nav class="hidden lg:flex items-center gap-6 text-xs font-medium text-slate-300">
-      <button onclick="triggerExcelUpload()" class="hover:text-white transition-colors whitespace-nowrap">엑셀 불러오기</button>
-      <button onclick="exportToExcel()" class="hover:text-white transition-colors whitespace-nowrap">결과 엑셀 다운로드</button>
-      <button id="btnDbLoad" onclick="loadFromGoogleSheets()" class="hover:text-white transition-colors whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed">DB에서 연도 불러오기</button>
-      <button id="btnNavEvalImport" onclick="importEvaluationGrades()" class="hover:text-white transition-colors whitespace-nowrap">2026년 인사평가 등급 불러오기</button>
-      <button id="btnDbSave" onclick="saveCurrentYearWork()" class="hover:text-white transition-colors whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed" title="현재 적용 연도의 시뮬레이션 작업 내역을 미확정('N') 상태로 임시 저장합니다 (데이터 잠금 및 차년도 생성 안 함)">DB에 저장</button>
-    </nav>
-
     <div class="flex items-center gap-2 shrink-0">
+      <button id="btnNavEvalImport" onclick="importEvaluationGrades()" title="인사평가 시스템에서 직전 연도 최종 평가등급(S~D)을 불러옵니다" class="px-3 py-1.5 text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 rounded transition-colors whitespace-nowrap disabled:opacity-40">
+        2026년 인사평가 등급 불러오기
+      </button>
       <button id="btnLockSession" onclick="lockSession()" title="현재 세션 잠금 (다시 PIN 번호 입력 필요)" class="hidden px-2.5 py-1.5 text-xs font-medium bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded transition-colors whitespace-nowrap">
         🔒 화면 잠금
       </button>
@@ -1342,10 +1337,8 @@
 
       // 확정 상태에 따른 저장/잠금 버튼 토글
       const btnAuxSave = document.getElementById('btnAuxSave');
-      const btnDbSave = document.getElementById('btnDbSave');
       const btnConfirm = document.getElementById('btnConfirmRollover');
       if (btnAuxSave) btnAuxSave.disabled = Boolean(yData.locked);
-      if (btnDbSave) btnDbSave.disabled = Boolean(yData.locked);
       if (btnConfirm) {
         if (yData.locked) {
           btnConfirm.textContent = '확정 잠금 해제';
@@ -2557,9 +2550,8 @@
     function syncGasButtons() {
       const url = getEffectiveWageDbUrl();
       const evalUrl = getEffectiveEvalDbUrl();
-      document.getElementById('btnDbLoad').disabled = !url;
-      document.getElementById('btnDbSave').disabled = !url || Boolean(getCurrentYearData()?.locked);
-      document.getElementById('gasUrlInput').value = url;
+      const gasInput = document.getElementById('gasUrlInput');
+      if (gasInput) gasInput.value = url;
       const evalInput = document.getElementById('evalGasUrlInput');
       if (evalInput) evalInput.value = evalUrl;
       const btnHeaderDb = document.getElementById('btnHeaderDbSetting');
