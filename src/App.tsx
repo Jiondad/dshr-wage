@@ -570,8 +570,9 @@ export default function App() {
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [selectedRowId, setSelectedRowId] = useState<number | null>(null);
 
-  // Editing buffer for confirmedSalary continuous typing
+  // Editing buffers for confirmedSalary & baseRaiseAmount continuous typing
   const [editingCell, setEditingCell] = useState<{ id: number; value: string } | null>(null);
+  const [editingRaiseCell, setEditingRaiseCell] = useState<{ id: number; value: string } | null>(null);
 
   // Floating Toast notice (auto-fades after 2.5s, zero layout shift)
   const [toast, setToast] = useState<{ message: string; type: 'info' | 'success' | 'error'; visible: boolean } | null>(null);
@@ -1000,6 +1001,85 @@ export default function App() {
         nextInput.focus();
         nextInput.select();
       }
+    }
+  };
+
+  const commitBaseRaiseAmount = (empId: number, raiseAmount: number) => {
+    if (isLocked) return;
+    const normalizedRaise = Math.trunc(Number(raiseAmount) || 0);
+    updateCurrentYearDataset(ds => ({
+      ...ds,
+      employees: ds.employees.map(emp => {
+        if (emp.id !== empId) return emp;
+        const base = Math.floor(Number(emp.baseSalary) || 0);
+        const nextConfirmed = Math.max(0, base + normalizedRaise);
+        return {
+          ...emp,
+          confirmedSalary: nextConfirmed,
+          isManual: true
+        };
+      })
+    }));
+  };
+
+  const handleStepBaseRaise = (empId: number, delta: number, keepEditingFocus = false) => {
+    if (isLocked) return;
+    let nextRaiseSnapshot: number | null = null;
+    updateCurrentYearDataset(ds => ({
+      ...ds,
+      employees: ds.employees.map(emp => {
+        if (emp.id !== empId) return emp;
+        const base = Math.floor(Number(emp.baseSalary) || 0);
+        const currentConfirmed = Math.floor(Number(emp.confirmedSalary) || base);
+        const currentRaise = currentConfirmed - base;
+        const nextRaise = currentRaise + delta;
+        const nextConfirmed = Math.max(0, base + nextRaise);
+        nextRaiseSnapshot = nextConfirmed - base;
+        return {
+          ...emp,
+          confirmedSalary: nextConfirmed,
+          isManual: true
+        };
+      })
+    }));
+    if (keepEditingFocus && nextRaiseSnapshot !== null) {
+      setEditingRaiseCell({ id: empId, value: String(nextRaiseSnapshot) });
+    } else if (editingRaiseCell?.id === empId) {
+      setEditingRaiseCell(null);
+    }
+  };
+
+  const handleBaseRaiseKeyDown = (
+    e: React.KeyboardEvent<HTMLInputElement>,
+    empId: number,
+    currentBaseRaise: number
+  ) => {
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      const delta = e.key === 'ArrowUp' ? 1000 : -1000;
+      const baseVal =
+        editingRaiseCell && editingRaiseCell.id === empId
+          ? (() => {
+              const cleaned = editingRaiseCell.value.replace(/[^0-9-]/g, '');
+              return cleaned === '' || cleaned === '-' ? currentBaseRaise : Math.trunc(Number(cleaned) || 0);
+            })()
+          : currentBaseRaise;
+      const nextRaise = baseVal + delta;
+      commitBaseRaiseAmount(empId, nextRaise);
+      setEditingRaiseCell({ id: empId, value: String(nextRaise) });
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (editingRaiseCell && editingRaiseCell.id === empId) {
+        const cleaned = editingRaiseCell.value.replace(/[^0-9-]/g, '');
+        const parsed = cleaned === '' || cleaned === '-' ? 0 : Math.trunc(Number(cleaned) || 0);
+        commitBaseRaiseAmount(empId, parsed);
+      }
+      setEditingRaiseCell(null);
+      e.currentTarget.blur();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      setEditingRaiseCell(null);
+      e.currentTarget.blur();
     }
   };
 
@@ -2734,10 +2814,10 @@ export default function App() {
                 <col className="w-[76px]" />
                 <col className="w-[79px]" />
                 <col className="w-[34px]" />
-                <col className="w-[58px]" />
+                <col className="w-[52px]" />
                 <col className="w-[76px]" />
                 <col className="w-[106px]" />
-                <col className="w-[78px]" />
+                <col className="w-[96px]" />
                 {!hideRefColumns && <col className="w-[58px]" />}
                 {!hideRefColumns && <col className="w-[64px]" />}
                 <col className="w-[76px]" />
@@ -2803,7 +2883,7 @@ export default function App() {
                   <th className="border border-slate-200 px-1 py-1 text-center font-semibold bg-blue-50 text-blue-900 whitespace-nowrap">
                     등급
                   </th>
-                  <th className="border border-slate-200 px-1.5 py-1 text-center font-semibold bg-blue-50 text-blue-900 whitespace-nowrap">
+                  <th className="border border-slate-200 px-1 py-1 text-center font-semibold bg-blue-50 text-blue-900 whitespace-nowrap">
                     인상률(%)
                   </th>
                   <th className="border border-slate-200 px-1.5 py-1 text-center font-semibold bg-blue-50 text-blue-900 whitespace-nowrap">
@@ -2857,6 +2937,11 @@ export default function App() {
                     const displayConfirmedVal = isEditingThis
                       ? editingCell.value
                       : formatNum(emp.confirmedSalary);
+                    const isEditingRaiseThis = editingRaiseCell?.id === emp.id;
+                    const formattedBaseRaise = `${emp.baseRaiseAmount >= 0 ? '+' : ''}${formatNum(emp.baseRaiseAmount)}`;
+                    const displayRaiseVal = isEditingRaiseThis
+                      ? editingRaiseCell.value
+                      : formattedBaseRaise;
 
                     return (
                       <tr
@@ -3055,15 +3140,10 @@ export default function App() {
                             ))}
                           </select>
                         </td>
-                        <td className="border border-slate-200 px-1.5 py-1 text-right font-num font-semibold whitespace-nowrap">
+                        <td className="border border-slate-200 px-1 py-1 text-right font-num font-semibold whitespace-nowrap">
                           <span className={emp.isManual ? 'text-amber-700' : 'text-blue-700'}>
                             {emp.appliedRate.toFixed(2)}%
                           </span>
-                          {emp.isManual && (
-                            <span className="text-[10px] font-normal text-amber-700 ml-0.5" title="수동조정">
-                              ·수동
-                            </span>
-                          )}
                         </td>
                         <td className={`border border-slate-200 px-1.5 py-1 text-right text-[11.5px] font-bold font-num text-slate-900 whitespace-nowrap ${isSelectedRow || isPromoted ? '' : 'bg-blue-50/30'}`}>
                           {formatNum(emp.step1Salary)}
@@ -3097,13 +3177,83 @@ export default function App() {
                             className="w-full px-1.5 py-0.5 text-[11.5px] font-bold font-num text-right text-blue-900 bg-white border border-blue-300 rounded focus:outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-500/20 disabled:bg-transparent disabled:border-transparent"
                           />
                         </td>
-                        <td
-                          className={`border border-slate-200 px-1.5 py-1 text-right font-num font-medium whitespace-nowrap ${
-                            emp.baseRaiseAmount >= 0 ? 'text-blue-700' : 'text-red-600'
-                          }`}
-                        >
-                          {emp.baseRaiseAmount >= 0 ? '+' : ''}
-                          {formatNum(emp.baseRaiseAmount)}
+                        <td className={`border border-slate-200 px-1 py-0.5 ${isSelectedRow || isPromoted ? '' : 'bg-blue-50/30'}`}>
+                          <div className="flex items-center gap-0.5">
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              disabled={isLocked}
+                              value={displayRaiseVal}
+                              onFocus={e => {
+                                setSelectedRowId(emp.id);
+                                setEditingRaiseCell({ id: emp.id, value: String(emp.baseRaiseAmount) });
+                                e.target.select();
+                              }}
+                              onChange={e => {
+                                const cleaned = e.target.value.replace(/[^0-9,-]/g, '');
+                                setEditingRaiseCell({ id: emp.id, value: cleaned });
+                                const numericOnly = cleaned.replace(/,/g, '');
+                                if (numericOnly !== '' && numericOnly !== '-') {
+                                  const parsed = Math.trunc(Number(numericOnly));
+                                  if (!isNaN(parsed)) {
+                                    commitBaseRaiseAmount(emp.id, parsed);
+                                  }
+                                }
+                              }}
+                              onBlur={() => {
+                                if (editingRaiseCell && editingRaiseCell.id === emp.id) {
+                                  const cleaned = editingRaiseCell.value.replace(/[^0-9-]/g, '');
+                                  const parsed =
+                                    cleaned === '' || cleaned === '-' ? 0 : Math.trunc(Number(cleaned) || 0);
+                                  commitBaseRaiseAmount(emp.id, parsed);
+                                  setEditingRaiseCell(null);
+                                }
+                              }}
+                              onKeyDown={e => handleBaseRaiseKeyDown(e, emp.id, emp.baseRaiseAmount)}
+                              title={
+                                isLocked
+                                  ? '확정 잠금 상태입니다'
+                                  : '기본급 인상액 수기 입력 또는 ↑/↓ 키·화살표 버튼으로 ±1,000원 조정'
+                              }
+                              className={`w-full min-w-0 px-1 py-0.5 text-[11.5px] font-semibold font-num text-right bg-white/90 border border-slate-300/90 rounded focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 disabled:bg-transparent disabled:border-transparent ${
+                                emp.baseRaiseAmount >= 0 ? 'text-blue-700' : 'text-red-600'
+                              }`}
+                            />
+                            <div className="flex flex-col shrink-0">
+                              <button
+                                type="button"
+                                tabIndex={-1}
+                                disabled={isLocked}
+                                onMouseDown={e => e.preventDefault()}
+                                onClick={e => {
+                                  e.stopPropagation();
+                                  setSelectedRowId(emp.id);
+                                  handleStepBaseRaise(emp.id, 1000, false);
+                                }}
+                                title="+1,000원 인상"
+                                aria-label="기본급 인상액 1,000원 증가"
+                                className="w-3.5 h-[11px] flex items-center justify-center text-[7px] leading-none text-slate-500 hover:text-blue-700 hover:bg-blue-100 bg-slate-100 border border-slate-300 rounded-t disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                              >
+                                ▲
+                              </button>
+                              <button
+                                type="button"
+                                tabIndex={-1}
+                                disabled={isLocked}
+                                onMouseDown={e => e.preventDefault()}
+                                onClick={e => {
+                                  e.stopPropagation();
+                                  setSelectedRowId(emp.id);
+                                  handleStepBaseRaise(emp.id, -1000, false);
+                                }}
+                                title="-1,000원 감액"
+                                aria-label="기본급 인상액 1,000원 감소"
+                                className="w-3.5 h-[11px] flex items-center justify-center text-[7px] leading-none text-slate-500 hover:text-blue-700 hover:bg-blue-100 bg-slate-100 border border-t-0 border-slate-300 rounded-b disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                              >
+                                ▼
+                              </button>
+                            </div>
+                          </div>
                         </td>
 
                         {/* 차기 급여 6개 (참고열 숨김 시 4개) */}
@@ -3181,7 +3331,8 @@ export default function App() {
                     {formatNum(summary.sumConfirmed)}
                   </td>
                   <td className="border border-slate-200 px-1.5 py-1.5 text-right font-num text-blue-800 whitespace-nowrap">
-                    +{formatNum(summary.sumBaseRaise)}
+                    {summary.sumBaseRaise >= 0 ? '+' : ''}
+                    {formatNum(summary.sumBaseRaise)}
                   </td>
                   {!hideRefColumns && (
                     <td className="border border-slate-200 px-1.5 py-1.5 text-right font-num whitespace-nowrap">
@@ -3200,7 +3351,8 @@ export default function App() {
                     {formatNum(summary.sumNextAnnual)}
                   </td>
                   <td className="border border-slate-200 px-1.5 py-1.5 text-right font-num text-indigo-800 whitespace-nowrap">
-                    +{formatNum(summary.sumAnnualRaise)}
+                    {summary.sumAnnualRaise >= 0 ? '+' : ''}
+                    {formatNum(summary.sumAnnualRaise)}
                   </td>
                   <td className="border border-slate-200 px-1.5 py-1.5 text-right font-num text-indigo-800 whitespace-nowrap">
                     {summary.avgTotalRate.toFixed(2)}%
