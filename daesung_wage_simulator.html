@@ -83,7 +83,24 @@
       border-color: #1d4ed8;
       box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.25);
     }
-    input.confirmed-input:disabled, input.cell-input:disabled {
+    input.raise-input {
+      width: 100%;
+      min-width: 0;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid #cbd5e1;
+      border-radius: 3px;
+      padding: 2px 4px;
+      font-size: 11.5px;
+      font-weight: 600;
+      text-align: right;
+      outline: none;
+    }
+    input.raise-input:focus {
+      background: #ffffff;
+      border-color: #2563eb;
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
+    }
+    input.confirmed-input:disabled, input.cell-input:disabled, input.raise-input:disabled {
       background: transparent;
       border-color: transparent;
       color: #475569;
@@ -443,10 +460,10 @@
             <col style="width: 76px;" /> <!-- 현행 월급여 -->
             <col style="width: 79px;" /> <!-- 현행 연급여 -->
             <col style="width: 34px;" /> <!-- 등급 -->
-            <col style="width: 58px;" /> <!-- 인상률(%) -->
+            <col style="width: 52px;" /> <!-- 인상률(%) -->
             <col style="width: 76px;" /> <!-- 1차 산정 기본급 -->
             <col style="width: 106px;" /> <!-- 적용 확정 기본급 (Input) -->
-            <col style="width: 78px;" /> <!-- 기본급 인상액 -->
+            <col style="width: 96px;" /> <!-- 기본급 인상액 -->
             <col style="width: 58px;" /> <!-- 차기 통상시급 -->
             <col style="width: 64px;" /> <!-- 차기 연장수당 -->
             <col style="width: 76px;" /> <!-- 차기 월급여 -->
@@ -479,7 +496,7 @@
               <th class="bg-slate-100 whitespace-nowrap px-1.5">현행 연급여</th>
               <!-- 시뮬레이션 5개 -->
               <th class="bg-blue-50 text-blue-900 whitespace-nowrap px-1">등급</th>
-              <th class="bg-blue-50 text-blue-900 whitespace-nowrap px-1.5">인상률(%)</th>
+              <th class="bg-blue-50 text-blue-900 whitespace-nowrap px-1">인상률(%)</th>
               <th class="bg-blue-50 text-blue-900 whitespace-nowrap px-1.5">1차 산정</th>
               <th id="thConfirmedSalary" class="bg-blue-100/90 text-blue-950 font-bold whitespace-nowrap px-1.5">2027년 확정 기본급</th>
               <th class="bg-blue-50 text-blue-900 whitespace-nowrap px-1.5">기본급 인상액</th>
@@ -991,10 +1008,10 @@
           '<col style="width: 76px;" />',
           '<col style="width: 79px;" />',
           '<col style="width: 34px;" />',
-          '<col style="width: 58px;" />',
+          '<col style="width: 52px;" />',
           '<col style="width: 76px;" />',
           '<col style="width: 106px;" />',
-          '<col style="width: 78px;" />',
+          '<col style="width: 96px;" />',
           !hideRefColumns ? '<col style="width: 58px;" />' : '',
           !hideRefColumns ? '<col style="width: 64px;" />' : '',
           '<col style="width: 76px;" />',
@@ -1471,8 +1488,8 @@
                 ${['S', 'A', 'B', 'C', 'D'].map(g => `<option value="${g}" class="font-bold bg-white ${GRADE_TEXT_COLOR_CLASS[g]}" ${emp.grade === g ? 'selected' : ''}>${g}</option>`).join('')}
               </select>
             </td>
-            <td class="text-right font-num font-semibold px-1.5 ${emp.isManual ? 'text-amber-700' : 'text-blue-700'}">
-              ${emp.appliedRate.toFixed(2)}%${emp.isManual ? ' <span class="text-[10px] font-normal text-amber-700">·수동</span>' : ''}
+            <td class="text-right font-num font-semibold px-1 ${emp.isManual ? 'text-amber-700' : 'text-blue-700'}">
+              ${emp.appliedRate.toFixed(2)}%
             </td>
             <td class="text-right font-bold font-num text-slate-900 px-1.5 ${isPromoted ? '' : 'bg-blue-50/30'}">${formatNumber(emp.step1Salary)}</td>
             <td class="px-1 ${isPromoted ? '' : 'bg-blue-50/70'}">
@@ -1488,8 +1505,44 @@
                 onkeydown="handleConfirmedKeydown(event, ${idx}, ${emp.id})"
               />
             </td>
-            <td class="text-right font-num font-medium px-1.5 ${emp.baseRaiseAmount >= 0 ? 'text-blue-700' : 'text-red-600'}">
-              ${emp.baseRaiseAmount >= 0 ? '+' : ''}${formatNumber(emp.baseRaiseAmount)}
+            <td class="px-1 ${isPromoted ? '' : 'bg-blue-50/30'}">
+              <div class="flex items-center gap-0.5">
+                <input
+                  type="text"
+                  inputmode="numeric"
+                  data-raise-emp="${emp.id}"
+                  class="raise-input font-num ${emp.baseRaiseAmount >= 0 ? 'text-blue-700' : 'text-red-600'}"
+                  value="${emp.baseRaiseAmount >= 0 ? '+' : ''}${formatNumber(emp.baseRaiseAmount)}"
+                  ${disabledAttr}
+                  title="${locked ? '확정 잠금 상태입니다' : '기본급 인상액 수기 입력 또는 ↑/↓ 키·화살표 버튼으로 ±1,000원 조정'}"
+                  onfocus="handleBaseRaiseFocus(this, ${emp.id}, ${emp.baseRaiseAmount})"
+                  oninput="handleBaseRaiseInput(this, ${emp.id})"
+                  onblur="handleBaseRaiseBlur(this, ${emp.id})"
+                  onkeydown="handleBaseRaiseKeydown(event, ${emp.id})"
+                />
+                <div class="flex flex-col shrink-0">
+                  <button
+                    type="button"
+                    tabindex="-1"
+                    ${disabledAttr}
+                    onmousedown="event.preventDefault()"
+                    onclick="event.stopPropagation();setActiveRow(${emp.id});stepBaseRaise(${emp.id}, 1000, false)"
+                    title="+1,000원 인상"
+                    aria-label="기본급 인상액 1,000원 증가"
+                    class="w-3.5 h-[11px] flex items-center justify-center text-[7px] leading-none text-slate-500 hover:text-blue-700 hover:bg-blue-100 bg-slate-100 border border-slate-300 rounded-t disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                  >▲</button>
+                  <button
+                    type="button"
+                    tabindex="-1"
+                    ${disabledAttr}
+                    onmousedown="event.preventDefault()"
+                    onclick="event.stopPropagation();setActiveRow(${emp.id});stepBaseRaise(${emp.id}, -1000, false)"
+                    title="-1,000원 감액"
+                    aria-label="기본급 인상액 1,000원 감소"
+                    class="w-3.5 h-[11px] flex items-center justify-center text-[7px] leading-none text-slate-500 hover:text-blue-700 hover:bg-blue-100 bg-slate-100 border border-t-0 border-slate-300 rounded-b disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                  >▼</button>
+                </div>
+              </div>
             </td>
             ${!hideRefColumns ? `<td class="text-right font-num font-semibold px-1.5 ${isUnderMinWage ? 'text-red-700' : 'text-slate-800'}">
               ${formatNumber(emp.nextHourlyWage)}${isUnderMinWage ? ' <span class="text-[10px] text-red-600 font-bold">!미달</span>' : ''}
@@ -1497,7 +1550,7 @@
             ${!hideRefColumns ? `<td class="text-right font-num text-slate-600 px-1.5">${formatNumber(emp.nextOvertimePay)}</td>` : ''}
             <td class="text-right font-num font-semibold text-emerald-900 px-1.5">${formatNumber(emp.nextMonthlyPay)}</td>
             <td class="text-right font-num font-semibold text-emerald-950 px-1.5">${formatNumber(emp.nextAnnualPay)}</td>
-            <td class="text-right font-num font-bold text-indigo-700 px-1.5">+${formatNumber(emp.annualRaiseAmount)}</td>
+            <td class="text-right font-num font-bold text-indigo-700 px-1.5">${emp.annualRaiseAmount >= 0 ? '+' : ''}${formatNumber(emp.annualRaiseAmount)}</td>
             <td class="text-right font-num font-semibold text-indigo-700 px-1.5">${emp.totalRaiseRate.toFixed(2)}%</td>
           </tr>
         `;
@@ -1545,12 +1598,12 @@
           <td class="text-right font-num text-blue-800">${avgBaseRate.toFixed(2)}%</td>
           <td class="text-right font-bold font-num text-slate-900">${formatNumber(sumStep1)}</td>
           <td class="text-right font-num text-blue-950 bg-blue-100/60">${formatNumber(sumConfirmed)}</td>
-          <td class="text-right font-num text-blue-800">+${formatNumber(sumBaseRaise)}</td>
+          <td class="text-right font-num text-blue-800">${sumBaseRaise >= 0 ? '+' : ''}${formatNumber(sumBaseRaise)}</td>
           ${!hideRefColumns ? `<td class="text-right font-num">${formatNumber(avgNextHourly)}</td>` : ''}
           ${!hideRefColumns ? `<td class="text-right font-num">${formatNumber(sumNextOvertime)}</td>` : ''}
           <td class="text-right font-num text-emerald-900">${formatNumber(sumNextMonthly)}</td>
           <td class="text-right font-num text-emerald-950">${formatNumber(sumNextAnnual)}</td>
-          <td class="text-right font-num text-indigo-800">+${formatNumber(sumAnnualRaise)}</td>
+          <td class="text-right font-num text-indigo-800">${sumAnnualRaise >= 0 ? '+' : ''}${formatNumber(sumAnnualRaise)}</td>
           <td class="text-right font-num text-indigo-800">${avgTotalRate.toFixed(2)}%</td>
         </tr>
       `;
@@ -1626,6 +1679,105 @@
             targetInput.select();
           }
         }, 10);
+      }
+    }
+
+    function applyBaseRaiseValue(empId, raiseAmount) {
+      const yData = getCurrentYearData();
+      if (yData.locked) return null;
+      const emp = yData.employees.find(e => e.id === empId);
+      if (!emp) return null;
+      const base = Math.floor(Number(emp.baseSalary) || 0);
+      const normalizedRaise = Math.trunc(Number(raiseAmount) || 0);
+      const nextConfirmed = Math.max(0, base + normalizedRaise);
+      emp.confirmedSalary = nextConfirmed;
+      emp.isManual = true;
+      saveStateToStorage();
+      return calculateEmployeeRow(emp);
+    }
+
+    function handleBaseRaiseFocus(inputEl, empId, currentBaseRaise) {
+      setActiveRow(empId);
+      inputEl.value = String(Math.trunc(Number(currentBaseRaise) || 0));
+      inputEl.select();
+    }
+
+    function handleBaseRaiseInput(inputEl, empId) {
+      const yData = getCurrentYearData();
+      if (yData.locked) return;
+      const cleaned = inputEl.value.replace(/[^0-9,-]/g, '');
+      if (inputEl.value !== cleaned) {
+        inputEl.value = cleaned;
+      }
+      const numericOnly = cleaned.replace(/,/g, '');
+      if (numericOnly === '' || numericOnly === '-') return;
+      const parsed = Math.trunc(Number(numericOnly));
+      if (isNaN(parsed)) return;
+
+      const calc = applyBaseRaiseValue(empId, parsed);
+      if (!calc) return;
+
+      // 현재 행의 확정 기본급 및 우측 실시간 KPI/합계 갱신 (포커스 유지)
+      const tr = inputEl.closest('tr');
+      if (tr) {
+        const confInput = tr.querySelector('input.confirmed-input');
+        if (confInput) confInput.value = formatNumber(calc.confirmedSalary);
+      }
+      const allCalculated = yData.employees.map(calculateEmployeeRow);
+      updateFooterAndKPIs(allCalculated, getFilteredEmployees());
+    }
+
+    function handleBaseRaiseBlur(inputEl, empId) {
+      const yData = getCurrentYearData();
+      if (yData.locked) return;
+      const cleaned = String(inputEl.value || '').replace(/[^0-9-]/g, '');
+      const parsed = (cleaned === '' || cleaned === '-') ? 0 : Math.trunc(Number(cleaned) || 0);
+      applyBaseRaiseValue(empId, parsed);
+      renderTable();
+    }
+
+    function stepBaseRaise(empId, delta, keepFocus = false) {
+      const yData = getCurrentYearData();
+      if (yData.locked) return;
+      const emp = yData.employees.find(e => e.id === empId);
+      if (!emp) return;
+      const base = Math.floor(Number(emp.baseSalary) || 0);
+      const currentConfirmed = Math.floor(Number(emp.confirmedSalary) || base);
+      const nextRaise = (currentConfirmed - base) + delta;
+      const calc = applyBaseRaiseValue(empId, nextRaise);
+      renderTable();
+      if (keepFocus && calc) {
+        setTimeout(() => {
+          const el = document.querySelector(`input[data-raise-emp="${empId}"]`);
+          if (el) {
+            el.focus();
+            el.value = String(calc.baseRaiseAmount);
+            el.select();
+          }
+        }, 0);
+      }
+    }
+
+    function handleBaseRaiseKeydown(event, empId) {
+      if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+        event.preventDefault();
+        const delta = event.key === 'ArrowUp' ? 1000 : -1000;
+        const cleaned = String(event.target.value || '').replace(/[^0-9-]/g, '');
+        if (cleaned !== '' && cleaned !== '-') {
+          applyBaseRaiseValue(empId, Math.trunc(Number(cleaned) || 0));
+        }
+        stepBaseRaise(empId, delta, true);
+      } else if (event.key === 'Enter') {
+        event.preventDefault();
+        const cleaned = String(event.target.value || '').replace(/[^0-9-]/g, '');
+        const parsed = (cleaned === '' || cleaned === '-') ? 0 : Math.trunc(Number(cleaned) || 0);
+        applyBaseRaiseValue(empId, parsed);
+        event.target.blur();
+        renderTable();
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        event.target.blur();
+        renderTable();
       }
     }
 
