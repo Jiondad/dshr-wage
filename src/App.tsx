@@ -2140,52 +2140,24 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
-      {/* Top Bar Contract: 3 zones */}
-      <header className="bg-slate-900 text-white px-5 py-3 border-b border-slate-800 flex items-center justify-between gap-8">
+      {/* Top Bar */}
+      <header className="bg-slate-900 text-white px-5 py-3 border-b border-slate-800 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 shrink-0">
           <span className="text-base font-bold tracking-tight whitespace-nowrap">
             대성스틸 임금인상 시뮬레이터
           </span>
         </div>
 
-        <nav className="hidden lg:flex items-center gap-6 text-xs font-medium text-slate-300">
+        <div className="flex items-center gap-2 shrink-0">
           <button
-            onClick={() => fileInputRef.current?.click()}
-            className="hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            엑셀 불러오기
-          </button>
-          <button
-            onClick={handleExportExcel}
-            className="hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            결과 엑셀 다운로드
-          </button>
-          <button
-            onClick={() => loadYearFromGoogleSheets()}
-            disabled={!gasUrl}
-            className="hover:text-white transition-colors whitespace-nowrap shrink-0 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-          >
-            DB에서 연도 불러오기
-          </button>
-          <button
+            type="button"
             onClick={handleImportEvaluationGrades}
             disabled={isLoadingEvalGrades}
-            className="hover:text-white transition-colors whitespace-nowrap shrink-0 disabled:opacity-40 cursor-pointer"
+            title={`인사평가 시스템에서 ${baseYear}년 최종 평가등급(S~D)을 불러옵니다`}
+            className="px-3 py-1.5 text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 rounded transition-colors whitespace-nowrap shrink-0 disabled:opacity-40 cursor-pointer"
           >
             {isLoadingEvalGrades ? `${baseYear}년 등급 조회 중...` : `${baseYear}년 인사평가 등급 불러오기`}
           </button>
-          <button
-            onClick={handleSaveCurrentYear}
-            disabled={isLocked}
-            title="현재 적용 연도의 시뮬레이션 작업 내역을 미확정('N') 상태로 임시 저장합니다 (데이터 잠금 및 차년도 생성 안 함)"
-            className="hover:text-white transition-colors whitespace-nowrap shrink-0 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-          >
-            DB에 저장
-          </button>
-        </nav>
-
-        <div className="flex items-center gap-2 shrink-0">
           {isPinVerified && (
             <button
               type="button"
