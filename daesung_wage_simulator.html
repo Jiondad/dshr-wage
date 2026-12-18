@@ -412,6 +412,11 @@
             <span>참고열(시급·연장) 숨기기</span>
           </label>
 
+          <label id="filterForeignOnlyLabel" title="외국인근로자(E7 · E9 비자)만 필터링하여 표시합니다." class="flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer select-none px-2 py-1 rounded bg-slate-50 hover:bg-slate-100 border border-slate-300/80 transition-colors">
+            <input type="checkbox" id="filterForeignOnly" onchange="handleToggleForeignOnly(this.checked)" class="rounded border-slate-400 text-teal-600 focus:ring-teal-500" />
+            <span>외국인근로자</span>
+          </label>
+
           <span id="promotedCountBadge" class="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold rounded border font-num whitespace-nowrap bg-slate-100 text-slate-600 border-slate-200">
             승진 대상: 0명
           </span>
@@ -1366,6 +1371,24 @@
       renderTable();
     }
 
+    function isForeignWorkerVisa(visaType) {
+      if (!visaType) return false;
+      const normalized = String(visaType).trim().toUpperCase().replace(/[\s-]/g, '');
+      return normalized === 'E7' || normalized === 'E9';
+    }
+
+    function handleToggleForeignOnly(checked) {
+      const label = document.getElementById('filterForeignOnlyLabel');
+      if (label) {
+        label.className = `flex items-center gap-1.5 text-xs font-medium cursor-pointer select-none px-2 py-1 rounded border transition-colors ${
+          checked
+            ? 'bg-teal-50 text-teal-900 border-teal-300'
+            : 'bg-slate-50 text-slate-700 border-slate-300/80 hover:bg-slate-100'
+        }`;
+      }
+      renderTable();
+    }
+
     function getFilteredEmployees() {
       const yData = getCurrentYearData();
       const jobType = document.getElementById('filterJobType').value;
@@ -1373,6 +1396,8 @@
       const query = document.getElementById('filterName').value.trim().toLowerCase();
       const minWageOnly = document.getElementById('filterMinWageOnly').checked;
       const promotedOnly = document.getElementById('filterPromotedOnly').checked;
+      const foreignOnlyEl = document.getElementById('filterForeignOnly');
+      const foreignOnly = foreignOnlyEl ? foreignOnlyEl.checked : false;
 
       return yData.employees.map(calculateEmployeeRow).filter(emp => {
         if (jobType !== 'ALL' && emp.jobType !== jobType) return false;
@@ -1380,6 +1405,7 @@
         if (query && !emp.name.toLowerCase().includes(query) && !emp.rank.toLowerCase().includes(query)) return false;
         if (minWageOnly && emp.nextHourlyWage >= yData.minHourlyWage) return false;
         if (promotedOnly && !emp.isPromoted) return false;
+        if (foreignOnly && !isForeignWorkerVisa(emp.visaType)) return false;
         return true;
       });
     }
@@ -1449,8 +1475,8 @@
             <td class="px-1 min-w-[44px]">
               <input type="text" class="cell-input" value="${emp.dept}" ${disabledAttr} onchange="updateEmpField(${emp.id}, 'dept', this.value)" />
             </td>
-            <td class="px-1.5">
-              <input type="text" class="cell-input font-semibold text-slate-900" value="${emp.name}" ${disabledAttr} onchange="updateEmpField(${emp.id}, 'name', this.value)" />
+            <td class="px-1.5" ${emp.visaType ? `title="${String(emp.visaType).replace(/"/g, '&quot;')} 비자"` : ''}>
+              <input type="text" class="cell-input font-semibold text-slate-900" value="${emp.name}" ${emp.visaType ? `title="${String(emp.visaType).replace(/"/g, '&quot;')} 비자"` : ''} ${disabledAttr} onchange="updateEmpField(${emp.id}, 'name', this.value)" />
             </td>
             <td class="px-0.5 min-w-[56px]">
               <input type="text" list="rankOptions" class="${rankInputClass}" value="${emp.rank}" ${disabledAttr} title="${isPromoted ? '승진 후 새 직급을 선택하거나 직접 입력하세요' : '직급 입력 또는 선택'}" onchange="updateEmpField(${emp.id}, 'rank', this.value)" />
@@ -2500,6 +2526,8 @@
 
       const rawEmpNo = raw.emp_no ?? raw.empNo ?? raw.employee_no ?? '';
       const empNo = rawEmpNo ? normalizeEmpNo(rawEmpNo) : undefined;
+      const rawVisaType = raw.visaType ?? raw.visa_type ?? raw['비자'] ?? raw['체류자격'] ?? '';
+      const visaType = String(rawVisaType).trim().toUpperCase();
 
       return {
         id: Date.now() + idx + 1,
@@ -2521,7 +2549,8 @@
         rate,
         step1Salary,
         confirmedSalary: nextBaseSalary,
-        isManual
+        isManual,
+        ...(visaType ? { visaType } : {})
       };
     }
 
@@ -2543,7 +2572,8 @@
         raiseRate: Number(calc.appliedRate.toFixed(2)),
         raiseAmount: calc.baseRaiseAmount,
         nextBaseSalary: calc.confirmedSalary,
-        isManual: Boolean(emp.isManual)
+        isManual: Boolean(emp.isManual),
+        ...(emp.visaType ? { visaType: emp.visaType } : {})
       };
     }
 
