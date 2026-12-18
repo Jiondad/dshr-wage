@@ -412,10 +412,11 @@
             <span>참고열(시급·연장) 숨기기</span>
           </label>
 
-          <label id="filterForeignOnlyLabel" title="외국인근로자(E7 · E9 비자)만 필터링하여 표시합니다." class="flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer select-none px-2 py-1 rounded bg-slate-50 hover:bg-slate-100 border border-slate-300/80 transition-colors">
-            <input type="checkbox" id="filterForeignOnly" onchange="handleToggleForeignOnly(this.checked)" class="rounded border-slate-400 text-teal-600 focus:ring-teal-500" />
-            <span>외국인근로자</span>
-          </label>
+          <select id="foreignFilter" onchange="handleForeignFilterChange(this.value)" title="외국인근로자(E7 · E9 비자) 포함/전용/제외 필터" aria-label="외국인근로자 필터" class="px-1.5 py-1 text-xs bg-white border border-slate-300 rounded text-slate-700 transition-colors cursor-pointer focus:outline-none focus:border-blue-600">
+            <option value="all" class="bg-white text-slate-800 font-normal">전체 (내+외)</option>
+            <option value="only" class="bg-white text-slate-800 font-normal">외국인만</option>
+            <option value="exclude" class="bg-white text-slate-800 font-normal">외국인 제외</option>
+          </select>
 
           <span id="promotedCountBadge" class="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold rounded border font-num whitespace-nowrap bg-slate-100 text-slate-600 border-slate-200">
             승진 대상: 0명
@@ -1371,20 +1372,24 @@
       renderTable();
     }
 
+    let foreignFilter = 'all';
+
     function isForeignWorkerVisa(visaType) {
       if (!visaType) return false;
       const normalized = String(visaType).trim().toUpperCase().replace(/[\s-]/g, '');
       return normalized === 'E7' || normalized === 'E9';
     }
 
-    function handleToggleForeignOnly(checked) {
-      const label = document.getElementById('filterForeignOnlyLabel');
-      if (label) {
-        label.className = `flex items-center gap-1.5 text-xs font-medium cursor-pointer select-none px-2 py-1 rounded border transition-colors ${
-          checked
-            ? 'bg-teal-50 text-teal-900 border-teal-300'
-            : 'bg-slate-50 text-slate-700 border-slate-300/80 hover:bg-slate-100'
-        }`;
+    function handleForeignFilterChange(val) {
+      foreignFilter = (val === 'only' || val === 'exclude') ? val : 'all';
+      const sel = document.getElementById('foreignFilter');
+      if (sel) {
+        const toneCls = foreignFilter === 'only'
+          ? 'bg-blue-50 border-blue-400 text-blue-900 font-semibold'
+          : foreignFilter === 'exclude'
+          ? 'bg-orange-50 border-orange-400 text-orange-900 font-semibold'
+          : 'bg-white border-slate-300 text-slate-700';
+        sel.className = `px-1.5 py-1 text-xs border rounded transition-colors cursor-pointer focus:outline-none focus:border-blue-600 ${toneCls}`;
       }
       renderTable();
     }
@@ -1396,8 +1401,8 @@
       const query = document.getElementById('filterName').value.trim().toLowerCase();
       const minWageOnly = document.getElementById('filterMinWageOnly').checked;
       const promotedOnly = document.getElementById('filterPromotedOnly').checked;
-      const foreignOnlyEl = document.getElementById('filterForeignOnly');
-      const foreignOnly = foreignOnlyEl ? foreignOnlyEl.checked : false;
+      const foreignSelectEl = document.getElementById('foreignFilter');
+      const currentForeignFilter = foreignSelectEl ? foreignSelectEl.value : foreignFilter;
 
       return yData.employees.map(calculateEmployeeRow).filter(emp => {
         if (jobType !== 'ALL' && emp.jobType !== jobType) return false;
@@ -1405,7 +1410,11 @@
         if (query && !emp.name.toLowerCase().includes(query) && !emp.rank.toLowerCase().includes(query)) return false;
         if (minWageOnly && emp.nextHourlyWage >= yData.minHourlyWage) return false;
         if (promotedOnly && !emp.isPromoted) return false;
-        if (foreignOnly && !isForeignWorkerVisa(emp.visaType)) return false;
+        if (currentForeignFilter !== 'all') {
+          const isForeign = isForeignWorkerVisa(emp.visaType);
+          if (currentForeignFilter === 'only' && !isForeign) return false;
+          if (currentForeignFilter === 'exclude' && isForeign) return false;
+        }
         return true;
       });
     }
