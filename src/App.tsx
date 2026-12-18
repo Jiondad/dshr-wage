@@ -571,7 +571,7 @@ export default function App() {
   const [filterName, setFilterName] = useState<string>('');
   const [filterMinWageOnly, setFilterMinWageOnly] = useState<boolean>(false);
   const [filterPromotedOnly, setFilterPromotedOnly] = useState<boolean>(false);
-  const [filterForeignOnly, setFilterForeignOnly] = useState<boolean>(false);
+  const [foreignFilter, setForeignFilter] = useState<'all' | 'only' | 'exclude'>('all');
   const [hideRefColumns, setHideRefColumns] = useState<boolean>(() => {
     try {
       return localStorage.getItem(HIDE_REF_COLS_KEY) === 'true';
@@ -700,10 +700,14 @@ export default function App() {
       if (q && !emp.name.toLowerCase().includes(q) && !emp.rank.toLowerCase().includes(q)) return false;
       if (filterMinWageOnly && emp.nextHourlyWage >= currentYearData.minHourlyWage) return false;
       if (filterPromotedOnly && !emp.isPromoted) return false;
-      if (filterForeignOnly && !isForeignWorkerVisa(emp.visaType)) return false;
+      if (foreignFilter !== 'all') {
+        const isForeign = isForeignWorkerVisa(emp.visaType);
+        if (foreignFilter === 'only' && !isForeign) return false;
+        if (foreignFilter === 'exclude' && isForeign) return false;
+      }
       return true;
     });
-  }, [allCalculated, filterJobType, filterDept, filterName, filterMinWageOnly, filterPromotedOnly, filterForeignOnly, currentYearData.minHourlyWage]);
+  }, [allCalculated, filterJobType, filterDept, filterName, filterMinWageOnly, filterPromotedOnly, foreignFilter, currentYearData.minHourlyWage]);
 
   // Summary aggregations
   const summary = useMemo(() => {
@@ -2727,22 +2731,23 @@ export default function App() {
                 <span>참고열(시급·연장) 숨기기</span>
               </label>
 
-              <label
-                title="외국인근로자(E7 · E9 비자)만 필터링하여 표시합니다."
-                className={`flex items-center gap-1.5 text-xs font-medium cursor-pointer select-none px-2 py-1 rounded border transition-colors ${
-                  filterForeignOnly
-                    ? 'bg-teal-50 text-teal-900 border-teal-300'
-                    : 'bg-slate-50 text-slate-700 border-slate-300/80 hover:bg-slate-100'
+              <select
+                value={foreignFilter}
+                onChange={e => setForeignFilter(e.target.value as 'all' | 'only' | 'exclude')}
+                title="외국인근로자(E7 · E9 비자) 포함/전용/제외 필터"
+                aria-label="외국인근로자 필터"
+                className={`px-1.5 py-1 text-xs border rounded transition-colors cursor-pointer focus:outline-none focus:border-blue-600 ${
+                  foreignFilter === 'only'
+                    ? 'bg-blue-50 border-blue-400 text-blue-900 font-semibold'
+                    : foreignFilter === 'exclude'
+                    ? 'bg-orange-50 border-orange-400 text-orange-900 font-semibold'
+                    : 'bg-white border-slate-300 text-slate-700'
                 }`}
               >
-                <input
-                  type="checkbox"
-                  checked={filterForeignOnly}
-                  onChange={e => setFilterForeignOnly(e.target.checked)}
-                  className="rounded border-slate-400 text-teal-600"
-                />
-                <span>외국인근로자</span>
-              </label>
+                <option value="all" className="bg-white text-slate-800 font-normal">전체 (내+외)</option>
+                <option value="only" className="bg-white text-slate-800 font-normal">외국인만</option>
+                <option value="exclude" className="bg-white text-slate-800 font-normal">외국인 제외</option>
+              </select>
 
               <span
                 className={`inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold rounded border font-num whitespace-nowrap ${
