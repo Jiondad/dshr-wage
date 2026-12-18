@@ -49,6 +49,13 @@ export interface EmployeeRow {
   step1Salary: number;
   confirmedSalary: number;
   isManual: boolean;
+  visaType?: string;
+}
+
+function isForeignWorkerVisa(visaType?: string): boolean {
+  if (!visaType) return false;
+  const normalized = String(visaType).trim().toUpperCase().replace(/[\s-]/g, '');
+  return normalized === 'E7' || normalized === 'E9';
 }
 
 export interface CalculatedEmployeeRow extends EmployeeRow {
@@ -432,6 +439,8 @@ function mapDbEmployeeToLocal(raw: Record<string, unknown>, idx: number, targetY
 
   const rawEmpNo = raw.emp_no ?? raw.empNo ?? raw.employee_no ?? '';
   const empNo = rawEmpNo ? normalizeEmpNo(rawEmpNo) : undefined;
+  const rawVisaType = raw.visaType ?? raw.visa_type ?? raw['비자'] ?? raw['체류자격'] ?? '';
+  const visaType = String(rawVisaType).trim().toUpperCase();
 
   return {
     id: Date.now() + idx + 1,
@@ -453,7 +462,8 @@ function mapDbEmployeeToLocal(raw: Record<string, unknown>, idx: number, targetY
     rate,
     step1Salary,
     confirmedSalary: nextBaseSalary,
-    isManual
+    isManual,
+    ...(visaType ? { visaType } : {})
   };
 }
 
@@ -475,7 +485,8 @@ function mapLocalEmployeeToDb(emp: EmployeeRow, idx: number) {
     raiseRate: Number(calc.appliedRate.toFixed(2)),
     raiseAmount: calc.baseRaiseAmount,
     nextBaseSalary: calc.confirmedSalary,
-    isManual: Boolean(emp.isManual)
+    isManual: Boolean(emp.isManual),
+    ...(emp.visaType ? { visaType: emp.visaType } : {})
   };
 }
 
@@ -560,6 +571,7 @@ export default function App() {
   const [filterName, setFilterName] = useState<string>('');
   const [filterMinWageOnly, setFilterMinWageOnly] = useState<boolean>(false);
   const [filterPromotedOnly, setFilterPromotedOnly] = useState<boolean>(false);
+  const [filterForeignOnly, setFilterForeignOnly] = useState<boolean>(false);
   const [hideRefColumns, setHideRefColumns] = useState<boolean>(() => {
     try {
       return localStorage.getItem(HIDE_REF_COLS_KEY) === 'true';
@@ -688,9 +700,10 @@ export default function App() {
       if (q && !emp.name.toLowerCase().includes(q) && !emp.rank.toLowerCase().includes(q)) return false;
       if (filterMinWageOnly && emp.nextHourlyWage >= currentYearData.minHourlyWage) return false;
       if (filterPromotedOnly && !emp.isPromoted) return false;
+      if (filterForeignOnly && !isForeignWorkerVisa(emp.visaType)) return false;
       return true;
     });
-  }, [allCalculated, filterJobType, filterDept, filterName, filterMinWageOnly, filterPromotedOnly, currentYearData.minHourlyWage]);
+  }, [allCalculated, filterJobType, filterDept, filterName, filterMinWageOnly, filterPromotedOnly, filterForeignOnly, currentYearData.minHourlyWage]);
 
   // Summary aggregations
   const summary = useMemo(() => {
@@ -2714,6 +2727,23 @@ export default function App() {
                 <span>참고열(시급·연장) 숨기기</span>
               </label>
 
+              <label
+                title="외국인근로자(E7 · E9 비자)만 필터링하여 표시합니다."
+                className={`flex items-center gap-1.5 text-xs font-medium cursor-pointer select-none px-2 py-1 rounded border transition-colors ${
+                  filterForeignOnly
+                    ? 'bg-teal-50 text-teal-900 border-teal-300'
+                    : 'bg-slate-50 text-slate-700 border-slate-300/80 hover:bg-slate-100'
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={filterForeignOnly}
+                  onChange={e => setFilterForeignOnly(e.target.checked)}
+                  className="rounded border-slate-400 text-teal-600"
+                />
+                <span>외국인근로자</span>
+              </label>
+
               <span
                 className={`inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold rounded border font-num whitespace-nowrap ${
                   promotedCount > 0
@@ -2977,11 +3007,15 @@ export default function App() {
                             className="w-full bg-transparent px-0 py-0.5 text-[11px] focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 rounded"
                           />
                         </td>
-                        <td className="border border-slate-200 px-1.5 py-0.5">
+                        <td
+                          className="border border-slate-200 px-1.5 py-0.5"
+                          title={emp.visaType ? `${emp.visaType} 비자` : undefined}
+                        >
                           <input
                             type="text"
                             disabled={isLocked}
                             value={emp.name}
+                            title={emp.visaType ? `${emp.visaType} 비자` : undefined}
                             onChange={e => handleUpdateEmpField(emp.id, 'name', e.target.value)}
                             className="w-full bg-transparent px-0 py-0.5 text-[11px] font-semibold text-slate-900 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 rounded"
                           />
